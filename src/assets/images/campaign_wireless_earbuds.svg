@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <defs>
+    <linearGradient id="bg4" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f1f5f9"/>
+      <stop offset="100%" stop-color="#dbe4ea"/>
+    </linearGradient>
+    <linearGradient id="sage" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#84a98c"/>
+      <stop offset="100%" stop-color="#52796f"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg4)"/>
+  <ellipse cx="400" cy="465" rx="230" ry="30" fill="#94a3b8" opacity="0.28"/>
+  <!-- Charging Case -->
+  <rect x="230" y="230" width="230" height="190" rx="76" fill="url(#sage)"/>
+  <path d="M230 305 L460 305" stroke="#354f52" stroke-width="4" opacity="0.45"/>
+  <circle cx="345" cy="338" r="5" fill="#d8f3dc"/>
+  <!-- Left & Right Earbuds -->
+  <ellipse cx="520" cy="330" rx="44" ry="38" fill="url(#sage)"/>
+  <rect x="504" y="348" width="24" height="72" rx="12" transform="rotate(-10 516 384)" fill="#6b9080"/>
+  <ellipse cx="595" cy="365" rx="42" ry="36" fill="url(#sage)"/>
+  <rect x="580" y="382" width="24" height="68" rx="12" transform="rotate(8 592 416)" fill="#6b9080"/>
+</svg>

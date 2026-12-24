@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <defs>
+    <linearGradient id="bg3" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f1f5f0"/>
+      <stop offset="100%" stop-color="#dce7db"/>
+    </linearGradient>
+    <linearGradient id="matcha" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3f7d3a"/>
+      <stop offset="52%" stop-color="#65a352"/>
+      <stop offset="68%" stop-color="#eef2ea"/>
+      <stop offset="100%" stop-color="#f8faf5"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg3)"/>
+  <ellipse cx="400" cy="485" rx="250" ry="30" fill="#c2d1c0" opacity="0.55"/>
+  <!-- Ribbed Matcha Glass -->
+  <rect x="260" y="150" width="175" height="310" rx="24" fill="url(#matcha)" stroke="#ffffff" stroke-width="5"/>
+  <line x1="295" y1="165" x2="295" y2="445" stroke="#ffffff" stroke-width="2" opacity="0.35"/>
+  <line x1="330" y1="165" x2="330" y2="445" stroke="#ffffff" stroke-width="2" opacity="0.35"/>
+  <line x1="365" y1="165" x2="365" y2="445" stroke="#ffffff" stroke-width="2" opacity="0.35"/>
+  <line x1="400" y1="165" x2="400" y2="445" stroke="#ffffff" stroke-width="2" opacity="0.35"/>
+  <!-- Bamboo Whisk (Chasen) -->
+  <rect x="520" y="345" width="44" height="105" rx="12" transform="rotate(-24 542 397)" fill="#d4b483"/>
+  <path d="M480 265 C510 245 550 265 560 315 L520 335 C490 315 470 285 480 265 Z" fill="none" stroke="#c39a62" stroke-width="4"/>
+  <line x1="492" y1="268" x2="526" y2="332" stroke="#c39a62" stroke-width="3"/>
+  <line x1="510" y1="260" x2="538" y2="326" stroke="#c39a62" stroke-width="3"/>
+  <line x1="530" y1="262" x2="548" y2="322" stroke="#c39a62" stroke-width="3"/>
+</svg>

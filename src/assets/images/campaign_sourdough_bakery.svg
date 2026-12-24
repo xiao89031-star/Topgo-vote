@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <defs>
+    <linearGradient id="bg2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f7f1e7"/>
+      <stop offset="100%" stop-color="#eadbc8"/>
+    </linearGradient>
+    <linearGradient id="boule" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#c67d38"/>
+      <stop offset="100%" stop-color="#7c4314"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg2)"/>
+  <ellipse cx="400" cy="460" rx="300" ry="52" fill="#fcfaf7" stroke="#d5c6b4" stroke-width="4"/>
+  <!-- Sourdough Boule -->
+  <path d="M180 420 C180 280 300 220 390 225 C485 230 535 300 535 420 Z" fill="url(#boule)"/>
+  <path d="M275 260 Q360 310 420 265" stroke="#f5d5a7" stroke-width="10" fill="none" stroke-linecap="round"/>
+  <path d="M310 295 Q375 335 435 300" stroke="#f5d5a7" stroke-width="7" fill="none" stroke-linecap="round" opacity="0.8"/>
+  <!-- Pistachio Croissant -->
+  <path d="M445 430 C465 340 545 315 610 340 C655 360 665 405 640 438 C590 455 480 455 445 430 Z" fill="#d98e3b"/>
+  <!-- Pistachio Cream Drizzle -->
+  <path d="M495 352 Q550 385 610 360 Q575 405 505 385 Z" fill="#84a955"/>
+  <circle cx="535" cy="368" r="7" fill="#5e7f34"/>
+  <circle cx="565" cy="374" r="6" fill="#5e7f34"/>
+  <circle cx="585" cy="362" r="5" fill="#a3c474"/>
+</svg>

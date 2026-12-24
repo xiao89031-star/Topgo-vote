@@ -1,0 +1,6 @@
+{
+  "name": "TopGo — Three-System Rewards & Campaign Prototype",
+  "description": "Connected UI prototype across TopGo Platform CMS, Merchant Console, and User Mobile App with unified business rules.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

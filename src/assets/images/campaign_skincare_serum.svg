@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <defs>
+    <linearGradient id="bg5" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f5f3ef"/>
+      <stop offset="100%" stop-color="#e3ded5"/>
+    </linearGradient>
+    <linearGradient id="bottle" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#15803d"/>
+      <stop offset="100%" stop-color="#064e3b"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg5)"/>
+  <ellipse cx="400" cy="485" rx="180" ry="26" fill="#bfb7a8" opacity="0.5"/>
+  <!-- Dropper Cap -->
+  <path d="M375 110 C375 88 425 88 425 110 L430 165 L370 165 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="3"/>
+  <rect x="355" y="165" width="90" height="44" rx="8" fill="#d4af37"/>
+  <!-- Emerald Glass Bottle -->
+  <path d="M355 215 C325 225 315 245 315 275 L315 450 C315 468 328 478 345 478 L455 478 C472 478 485 468 485 450 L485 275 C485 245 475 225 445 215 Z" fill="url(#bottle)"/>
+  <rect x="336" y="290" width="128" height="145" rx="10" fill="#faf8f5" opacity="0.92"/>
+  <text x="400" y="346" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="26" fill="#064e3b">AURA</text>
+  <text x="400" y="378" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#475569">BOTANICAL SERUM</text>
+  <text x="400" y="405" text-anchor="middle" font-family="monospace" font-size="12" fill="#15803d">30 ML</text>
+</svg>
