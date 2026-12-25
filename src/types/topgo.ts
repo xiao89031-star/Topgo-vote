@@ -147,8 +147,9 @@ export interface RandomDrawWinnerRecord {
   originalRank: number;
   score: number;
   prizeTitle: string;
-  couponId: string;
-  couponCode: string;
+  rewardId?: string;
+  couponId?: string;
+  couponCode?: string;
 }
 
 export interface RandomDrawConfig {
@@ -170,6 +171,9 @@ export interface Campaign {
   merchantName: string;
   category: Merchant['category'];
   status: CampaignStatus;
+  isEnabled?: boolean; // Defaults to true; false = paused/disabled early by merchant
+  disabledAt?: string;
+  disabledBy?: string;
   submittedAt: string;
   reviewedAt?: string;
   reviewNote?: string;

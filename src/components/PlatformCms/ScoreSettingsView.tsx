@@ -30,7 +30,7 @@ const ToggleSwitch: React.FC<ToggleSwitchProps> = ({ id, checked, onChange, labe
 );
 
 export const ScoreSettingsView: React.FC = () => {
-  const { scoreSettings, updateScoreSettings, setActiveSystem } = useTopGo();
+  const { scoreSettings, updateScoreSettings, setActiveSystem, visibleSystems } = useTopGo();
   const [form, setForm] = useState(scoreSettings);
   const [savedNotice, setSavedNotice] = useState(false);
 
@@ -56,13 +56,15 @@ export const ScoreSettingsView: React.FC = () => {
             Configure score rewards and daily limits.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setActiveSystem('user_app')}
-          className="px-4 py-2 text-xs font-semibold text-orange-700 bg-orange-50 hover:bg-orange-100 rounded-lg transition-colors whitespace-nowrap w-fit"
-        >
-          Test in User App
-        </button>
+        {visibleSystems.user_app && (
+          <button
+            type="button"
+            onClick={() => setActiveSystem('user_app')}
+            className="px-4 py-2 text-xs font-semibold text-orange-700 bg-orange-50 hover:bg-orange-100 rounded-lg transition-colors whitespace-nowrap w-fit"
+          >
+            Test in User App
+          </button>
+        )}
       </div>
 
       <form

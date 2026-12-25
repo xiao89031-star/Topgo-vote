@@ -18,8 +18,8 @@ import {
 } from 'lucide-react';
 import { useTopGo } from '../../context/TopGoContext';
 import { Coupon, CouponStatus } from '../../types/topgo';
-import { QrSvg } from '../shared/QrSvg';
 import { CampaignPeriodText } from '../shared/CampaignPeriodText';
+import { MediaFallback } from '../shared/MediaFallback';
 
 export type PlatformCouponSubView = 'all' | 'active' | 'redeemed' | 'expired' | 'revoked';
 
@@ -163,6 +163,11 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({
     ? coupons.find((c) => c.id === selectedCouponId) || null
     : null;
 
+  const getCouponImageUrl = (cp: Coupon) => {
+    const matchedCampaign = campaigns.find((c) => c.id === cp.campaignId);
+    return cp.rewardImageUrl || matchedCampaign?.campaignItem.imageUrl || '';
+  };
+
   // COUPON DETAIL VIEW
   if (selectedCoupon) {
     const status = getCouponComputedStatus(selectedCoupon);
@@ -171,7 +176,6 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({
     const merchant = merchants.find((m) => m.id === selectedCoupon.merchantId);
     const campaign = campaigns.find((c) => c.id === selectedCoupon.campaignId);
     const canRevoke = status === 'active' || status === 'expired';
-    const qrPayload = `TOPGO|${selectedCoupon.id}|${selectedCoupon.code}`;
 
     const auditLogs: { time: string; action: string; actor: string; note: string; tone: string }[] = [
       {
@@ -184,11 +188,15 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({
     ];
 
     if (selectedCoupon.redeemedAt) {
+      const paymentNote =
+        selectedCoupon.rewardType === 'Free'
+          ? 'Free reward ($0.00 payable).'
+          : `Customer paid $${selectedCoupon.finalPayment.toFixed(2)} after ${selectedCoupon.discountPercent}% discount (orig. $${selectedCoupon.originalPrice.toFixed(2)}, -$${selectedCoupon.discountAmount.toFixed(2)}).`;
       auditLogs.push({
         time: selectedCoupon.redeemedAt,
         action: 'Coupon Redeemed',
         actor: selectedCoupon.redeemedBy || 'Authorized Merchant Staff',
-        note: `Verified and redeemed at ${selectedCoupon.redeemedByMerchant || selectedCoupon.merchantName}. Locked from reuse.`,
+        note: `Verified and redeemed at ${selectedCoupon.redeemedByMerchant || selectedCoupon.merchantName}. ${paymentNote} Locked from reuse.`,
         tone: 'bg-emerald-500',
       });
     }
@@ -236,8 +244,8 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({
                   {badge.label}
                 </span>
               </div>
-              <div className="text-xs text-slate-500 mt-1 font-mono">
-                ID: {selectedCoupon.id} · {selectedCoupon.prizeTitle}
+              <div className="text-xs text-slate-500 mt-1">
+                {selectedCoupon.prizeTitle}
               </div>
             </div>
           </div>
@@ -285,61 +293,103 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({
                 <Award className="w-4 h-4 text-orange-600" />
                 <span>Campaign & Reward Details</span>
               </div>
-              <div className="flex flex-col sm:flex-row gap-5">
-                <div className={`shrink-0 flex flex-col items-center ${status === 'active' ? '' : 'opacity-40 grayscale'}`}>
-                  <QrSvg value={qrPayload} size={132} />
-                  <span className="text-[10px] font-mono text-slate-400 mt-1">{selectedCoupon.code}</span>
+              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-xs">
+                <div className="sm:col-span-2">
+                  <dt className="text-slate-500 mb-1.5">Campaign Name</dt>
+                  <dd className="flex items-center gap-3">
+                    <MediaFallback
+                      src={getCouponImageUrl(selectedCoupon)}
+                      alt={selectedCoupon.campaignTitle}
+                      className="w-11 h-11 rounded-lg object-cover border border-slate-200 shrink-0"
+                      fallbackLabel={selectedCoupon.campaignTitle}
+                    />
+                    <span className="font-semibold text-slate-900 leading-snug">
+                      {selectedCoupon.campaignTitle}
+                    </span>
+                  </dd>
                 </div>
-                <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-xs flex-1">
-                  <div>
-                    <dt className="text-slate-500">Campaign Name</dt>
-                    <dd className="font-semibold text-slate-900 mt-0.5">{selectedCoupon.campaignTitle}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-slate-500">Reward Name</dt>
-                    <dd className="font-semibold text-slate-900 mt-0.5">{selectedCoupon.prizeTitle}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-slate-500">Reward Source</dt>
-                    <dd className="font-medium text-slate-800 mt-0.5">
-                      {selectedCoupon.rewardSource}
-                      {selectedCoupon.rankAchieved ? ` (Rank #${selectedCoupon.rankAchieved})` : ''}
+                <div>
+                  <dt className="text-slate-500">Reward Source</dt>
+                  <dd className="font-medium text-slate-800 mt-0.5">
+                    {selectedCoupon.rewardSource}
+                    {selectedCoupon.rankAchieved ? ` (Rank #${selectedCoupon.rankAchieved})` : ''}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-slate-500">Reward Type & Value</dt>
+                  <dd className="font-mono font-semibold text-orange-700 mt-0.5">
+                    {selectedCoupon.rewardType === 'Free'
+                      ? `Free ($${selectedCoupon.originalPrice.toFixed(2)} value)`
+                      : `${selectedCoupon.discountPercent}% OFF ($${selectedCoupon.originalPrice.toFixed(2)} → $${selectedCoupon.finalPayment.toFixed(2)})`}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-slate-500">Generated Date</dt>
+                  <dd className="font-mono text-slate-800 mt-0.5">
+                    {new Date(selectedCoupon.issuedAt).toLocaleString()}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-slate-500">Expiry Date</dt>
+                  <dd className="font-mono text-slate-800 mt-0.5">
+                    {expiry.toLocaleDateString()} ({rewardSettings.globalCouponValidityDays}-day policy)
+                  </dd>
+                </div>
+                {campaign && (
+                  <div className="sm:col-span-2">
+                    <dt className="text-slate-500">Campaign Period</dt>
+                    <dd className="mt-0.5">
+                      <CampaignPeriodText
+                        startDate={campaign.campaignItem.startDate}
+                        endDate={campaign.campaignItem.endDate}
+                        startClassName="text-slate-700"
+                        endClassName="text-slate-500"
+                      />
                     </dd>
                   </div>
-                  <div>
-                    <dt className="text-slate-500">Reward Type & Value</dt>
-                    <dd className="font-mono font-semibold text-orange-700 mt-0.5">
-                      {selectedCoupon.rewardType === 'Free'
-                        ? `Free ($${selectedCoupon.originalPrice.toFixed(2)} value)`
-                        : `${selectedCoupon.discountPercent}% OFF ($${selectedCoupon.originalPrice.toFixed(2)} → $${selectedCoupon.finalPayment.toFixed(2)})`}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-slate-500">Generated Date</dt>
-                    <dd className="font-mono text-slate-800 mt-0.5">
-                      {new Date(selectedCoupon.issuedAt).toLocaleString()}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-slate-500">Expiry Date</dt>
-                    <dd className="font-mono text-slate-800 mt-0.5">
-                      {expiry.toLocaleDateString()} ({rewardSettings.globalCouponValidityDays}-day policy)
-                    </dd>
-                  </div>
-                  {campaign && (
-                    <div className="sm:col-span-2">
-                      <dt className="text-slate-500">Campaign Period</dt>
-                      <dd className="mt-0.5">
-                        <CampaignPeriodText
-                          startDate={campaign.campaignItem.startDate}
-                          endDate={campaign.campaignItem.endDate}
-                          startClassName="text-slate-700"
-                          endClassName="text-slate-500"
-                        />
-                      </dd>
+                )}
+              </dl>
+
+              {/* Payment Breakdown */}
+              <div className="pt-4 border-t border-slate-100">
+                <div className="grid grid-cols-3 gap-3 text-xs">
+                  <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+                    <div className="text-[11px] text-slate-500">Original Price</div>
+                    <div className="text-sm font-mono font-bold text-slate-900 tabular-nums mt-0.5">
+                      ${selectedCoupon.originalPrice.toFixed(2)}
                     </div>
-                  )}
-                </dl>
+                  </div>
+                  <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+                    <div className="text-[11px] text-slate-500">Discount</div>
+                    <div className="text-sm font-mono font-bold text-orange-700 tabular-nums mt-0.5">
+                      {selectedCoupon.rewardType === 'Free'
+                        ? '100% Free'
+                        : `-${selectedCoupon.discountPercent}% (-$${selectedCoupon.discountAmount.toFixed(2)})`}
+                    </div>
+                  </div>
+                  <div
+                    className={`p-3 rounded-lg border ${
+                      selectedCoupon.rewardType === 'Discount'
+                        ? 'bg-orange-50 border-orange-200'
+                        : 'bg-emerald-50 border-emerald-200'
+                    }`}
+                  >
+                    <div
+                      className={`text-[11px] font-medium ${
+                        selectedCoupon.rewardType === 'Discount' ? 'text-orange-700' : 'text-emerald-700'
+                      }`}
+                    >
+                      {status === 'redeemed' ? 'Customer Paid' : 'Customer to Pay'}
+                    </div>
+                    <div
+                      className={`text-sm font-mono font-extrabold tabular-nums mt-0.5 ${
+                        selectedCoupon.rewardType === 'Discount' ? 'text-orange-900' : 'text-emerald-900'
+                      }`}
+                    >
+                      ${selectedCoupon.finalPayment.toFixed(2)}
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -356,9 +406,6 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({
                   </div>
                   <div>
                     Claimed At: <span className="font-mono text-slate-800">{new Date(selectedCoupon.issuedAt).toLocaleString()}</span>
-                  </div>
-                  <div>
-                    Unique ID: <span className="font-mono text-slate-800">{selectedCoupon.id}</span>
                   </div>
                 </div>
               </div>
@@ -378,6 +425,19 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({
                     </div>
                     <div>
                       Date & Time: <span className="font-mono text-slate-800">{new Date(selectedCoupon.redeemedAt).toLocaleString()}</span>
+                    </div>
+                    <div className="pt-1 border-t border-slate-100">
+                      Amount Collected:{' '}
+                      <strong className={`font-mono tabular-nums ${selectedCoupon.rewardType === 'Discount' ? 'text-orange-700' : 'text-emerald-700'}`}>
+                        ${selectedCoupon.finalPayment.toFixed(2)}
+                      </strong>
+                      {selectedCoupon.rewardType === 'Discount' ? (
+                        <span className="text-[11px] font-mono text-slate-500">
+                          {' '}({selectedCoupon.discountPercent}% off ${selectedCoupon.originalPrice.toFixed(2)})
+                        </span>
+                      ) : (
+                        <span className="text-[11px] text-slate-500"> (Free)</span>
+                      )}
                     </div>
                   </div>
                 ) : (
@@ -687,17 +747,17 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({
           </div>
         </div>
 
-        {/* 10-column Table */}
+        {/* 11-column Table */}
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-500 whitespace-nowrap">
                 <th className="py-3 px-4">Coupon Code</th>
-                <th className="py-3 px-4">Coupon ID</th>
                 <th className="py-3 px-4">Customer Name</th>
                 <th className="py-3 px-4">Merchant Name</th>
                 <th className="py-3 px-4">Campaign Name</th>
                 <th className="py-3 px-4">Reward Type</th>
+                <th className="py-3 px-4">Customer Payment</th>
                 <th className="py-3 px-4">Generated Date</th>
                 <th className="py-3 px-4">Expiry Date</th>
                 <th className="py-3 px-4">Redemption Date</th>
@@ -729,21 +789,38 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({
                           {cp.code}
                         </button>
                       </td>
-                      <td className="py-3 px-4 font-mono text-slate-500 whitespace-nowrap">
-                        {cp.id}
-                      </td>
                       <td className="py-3 px-4 font-medium text-slate-900 whitespace-nowrap">
                         {cp.userName}
                       </td>
                       <td className="py-3 px-4 text-slate-700 whitespace-nowrap">
                         {cp.merchantName}
                       </td>
-                      <td className="py-3 px-4 text-slate-700 max-w-[180px] truncate">
-                        {cp.campaignTitle}
+                      <td className="py-3 px-4 text-slate-700 max-w-[240px]">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <MediaFallback
+                            src={getCouponImageUrl(cp)}
+                            alt={cp.campaignTitle}
+                            className="w-9 h-9 rounded-lg object-cover border border-slate-200 shrink-0"
+                            fallbackLabel={cp.campaignTitle}
+                          />
+                          <span className="font-medium text-slate-800 line-clamp-2 leading-snug">
+                            {cp.campaignTitle}
+                          </span>
+                        </div>
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap text-slate-700">
                         {cp.rewardType === 'Free' ? 'Free' : `${cp.discountPercent}% OFF`}
                         <span className="text-slate-400"> · {cp.rewardSource === 'Rank Reward' ? 'Rank' : 'Draw'}</span>
+                      </td>
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <div className={`font-mono font-bold tabular-nums ${cp.rewardType === 'Discount' ? 'text-orange-700' : 'text-emerald-700'}`}>
+                          ${cp.finalPayment.toFixed(2)}
+                        </div>
+                        <div className="text-[10px] font-mono text-slate-500">
+                          {cp.rewardType === 'Free'
+                            ? `Free ($${cp.originalPrice.toFixed(2)})`
+                            : `Orig $${cp.originalPrice.toFixed(2)} · -${cp.discountPercent}%`}
+                        </div>
                       </td>
                       <td className="py-3 px-4 font-mono text-slate-600 whitespace-nowrap">
                         {new Date(cp.issuedAt).toLocaleDateString()}

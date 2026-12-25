@@ -36,7 +36,7 @@ const SUB_TABS: { id: ApplicationSubView; label: string; description: string }[]
   {
     id: 'new',
     label: 'New Applications',
-    description: 'Fresh campaign inquiries from non-partnered local merchants in Cambodia.',
+    description: 'New campaign applications from merchants not yet partnered — review their proposals and reach out to begin onboarding.',
   },
   {
     id: 'negotiating',

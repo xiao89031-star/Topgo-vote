@@ -141,11 +141,7 @@ export const UserMyRewards: React.FC<UserMyRewardsProps> = ({ onOpenCoupon }) =>
 
         {/* Bottom metadata strip: Coupon Code, Coupon ID, Expiry Date */}
         <div className="mt-3 pt-2.5 border-t border-dashed border-slate-200 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[10px] font-mono text-slate-600">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="font-bold text-slate-900">{cp.code}</span>
-            <span className="text-slate-300">|</span>
-            <span className="text-slate-500 truncate">ID: {cp.id}</span>
-          </div>
+          <span className="font-bold text-slate-900">{cp.code}</span>
           <span className="text-slate-500 shrink-0">
             {status === 'redeemed' && cp.redeemedAt
               ? `Used ${new Date(cp.redeemedAt).toLocaleDateString()}`
@@ -179,9 +175,6 @@ export const UserMyRewards: React.FC<UserMyRewardsProps> = ({ onOpenCoupon }) =>
               <div className="text-[11px] text-emerald-800 mt-0.5">
                 {recentlyClaimed.prizeTitle} · Code{' '}
                 <span className="font-mono font-bold">{recentlyClaimed.code}</span>
-              </div>
-              <div className="text-[10px] font-mono text-emerald-700 mt-0.5">
-                Coupon ID: {recentlyClaimed.id}
               </div>
             </div>
           </div>

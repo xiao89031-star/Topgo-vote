@@ -163,10 +163,29 @@ export const UserCouponRedemption: React.FC<UserCouponRedemptionProps> = ({ coup
                 {copied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
               </button>
             </div>
-            <div className="text-[11px] font-mono text-slate-500 pt-0.5">
-              Coupon ID: <span className="font-semibold text-slate-700">{coupon.id}</span>
-            </div>
           </div>
+
+          {/* Payment Breakdown for Discount Coupons */}
+          {coupon.rewardType === 'Discount' && (
+            <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono tabular-nums space-y-1 text-left">
+              <div className="flex justify-between text-slate-600">
+                <span>Original Price</span>
+                <span>${coupon.originalPrice.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between text-orange-700">
+                <span>Discount ({coupon.discountPercent}% OFF)</span>
+                <span>-${coupon.discountAmount.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between items-baseline pt-1.5 border-t border-slate-200">
+                <span className="font-sans font-bold text-slate-900">
+                  {status === 'redeemed' ? 'Amount Paid' : 'Pay at Store'}
+                </span>
+                <span className="text-base font-extrabold text-orange-700">
+                  ${coupon.finalPayment.toFixed(2)}
+                </span>
+              </div>
+            </div>
+          )}
 
           {/* Redemption Confirmation Banner */}
           {status === 'redeemed' && (
@@ -178,6 +197,14 @@ export const UserCouponRedemption: React.FC<UserCouponRedemptionProps> = ({ coup
               <div className="text-xs text-emerald-800 space-y-0.5 pl-6">
                 <div>
                   Merchant: <span className="font-semibold">{coupon.merchantName}</span>
+                </div>
+                <div>
+                  Amount Paid:{' '}
+                  <span className="font-mono font-semibold tabular-nums">
+                    {coupon.rewardType === 'Free'
+                      ? '$0.00 (Free)'
+                      : `$${coupon.finalPayment.toFixed(2)} (after ${coupon.discountPercent}% off $${coupon.originalPrice.toFixed(2)})`}
+                  </span>
                 </div>
                 <div>
                   Redeemed At:{' '}
@@ -285,6 +312,27 @@ export const UserCouponRedemption: React.FC<UserCouponRedemptionProps> = ({ coup
               Mark coupon <span className="font-mono font-bold">{coupon.code}</span> as{' '}
               <strong>Redeemed</strong> at <strong>{coupon.merchantName}</strong>? It cannot be used again.
             </p>
+            {coupon.rewardType === 'Discount' ? (
+              <div className="p-2.5 rounded-xl bg-orange-50 border border-orange-200 text-[11px] font-mono tabular-nums space-y-0.5">
+                <div className="flex justify-between text-slate-600">
+                  <span>Original Price</span>
+                  <span>${coupon.originalPrice.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between text-orange-700">
+                  <span>Discount (-{coupon.discountPercent}%)</span>
+                  <span>-${coupon.discountAmount.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between text-xs font-extrabold text-slate-900 pt-1 border-t border-orange-200/70">
+                  <span>You Pay at Store</span>
+                  <span className="text-orange-700">${coupon.finalPayment.toFixed(2)}</span>
+                </div>
+              </div>
+            ) : (
+              <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 flex justify-between items-center text-[11px] font-mono text-emerald-800">
+                <span className="font-sans font-semibold">Free Reward</span>
+                <span className="text-xs font-extrabold">$0.00</span>
+              </div>
+            )}
             <div className="flex justify-end gap-2 pt-1">
               <button
                 type="button"

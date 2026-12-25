@@ -59,7 +59,7 @@ export const TopGoUserApp: React.FC = () => {
     (r) => r.userId === user.id && !r.claimed
   ).length;
 
-  const liveCampaigns = campaigns.filter((c) => c.status === 'live');
+  const liveCampaigns = campaigns.filter((c) => c.status === 'live' && c.isEnabled !== false);
   const [screen, setScreen] = useState<UserScreen>('home');
   const [selectedCampaignId, setSelectedCampaignId] = useState<string>(
     liveCampaigns[0]?.id || campaigns[0]?.id || ''

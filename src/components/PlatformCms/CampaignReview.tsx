@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
-  Calendar,
   Check,
   Clock,
   ExternalLink,
@@ -267,13 +266,7 @@ export const CampaignReview: React.FC<CampaignReviewProps> = ({
       effectiveStatus === 'revision_requested' ||
       effectiveStatus === 'upcoming';
 
-    const campaignImages = [
-      selectedCampaign.campaignItem.imageUrl,
-      ...(selectedCampaign.randomDraw.imageUrl &&
-      selectedCampaign.randomDraw.imageUrl !== selectedCampaign.campaignItem.imageUrl
-        ? [selectedCampaign.randomDraw.imageUrl]
-        : []),
-    ];
+    const campaignImage = selectedCampaign.campaignItem.imageUrl;
 
     return (
       <div className="space-y-6">
@@ -381,25 +374,16 @@ export const CampaignReview: React.FC<CampaignReviewProps> = ({
             <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
               <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-slate-900">Campaign Information</h2>
-                <span className="text-xs font-mono text-slate-400">ID: {selectedCampaign.id}</span>
               </div>
 
               <div className="p-5 space-y-5">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
                     <div className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">
                       Campaign Name
                     </div>
                     <div className="text-sm font-semibold text-slate-900 mt-1">
                       {selectedCampaign.campaignItem.title}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">
-                      Campaign Item
-                    </div>
-                    <div className="text-sm font-semibold text-slate-900 mt-1">
-                      {selectedCampaign.campaignItem.itemName}
                     </div>
                   </div>
                   <div>
@@ -414,8 +398,7 @@ export const CampaignReview: React.FC<CampaignReviewProps> = ({
                     <div className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">
                       Campaign Period
                     </div>
-                    <div className="text-sm mt-1 flex items-start gap-1.5">
-                      <Calendar className="w-3.5 h-3.5 text-slate-400 mt-1 shrink-0" />
+                    <div className="text-sm mt-1">
                       <CampaignPeriodText
                         startDate={selectedCampaign.campaignItem.startDate}
                         endDate={selectedCampaign.campaignItem.endDate}
@@ -426,41 +409,20 @@ export const CampaignReview: React.FC<CampaignReviewProps> = ({
                   </div>
                 </div>
 
-                {selectedCampaign.campaignItem.description && (
-                  <div className="pt-4 border-t border-slate-100">
-                    <div className="text-[11px] font-medium text-slate-500 uppercase tracking-wider mb-1.5">
-                      Description
-                    </div>
-                    <p className="text-sm text-slate-700 leading-relaxed">
-                      {selectedCampaign.campaignItem.description}
-                    </p>
-                  </div>
-                )}
-
                 <div className="pt-4 border-t border-slate-100">
                   <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 uppercase tracking-wider mb-3">
                     <ImageIcon className="w-3.5 h-3.5" />
-                    <span>Campaign Images ({campaignImages.length})</span>
+                    <span>Campaign Image</span>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {campaignImages.map((imgUrl, idx) => (
-                      <div
-                        key={imgUrl + idx}
-                        className="border border-slate-200 rounded-xl overflow-hidden bg-slate-50"
-                      >
-                        <div className="aspect-[16/10] w-full overflow-hidden">
-                          <MediaFallback
-                            src={imgUrl}
-                            alt={`${selectedCampaign.campaignItem.title} image ${idx + 1}`}
-                            className="w-full h-full object-cover"
-                            fallbackLabel={selectedCampaign.campaignItem.itemName}
-                          />
-                        </div>
-                        <div className="px-3 py-2 text-xs text-slate-500 border-t border-slate-100 bg-white">
-                          {idx === 0 ? 'Primary Campaign Visual' : 'Random Draw Prize Visual'}
-                        </div>
-                      </div>
-                    ))}
+                  <div className="max-w-md border border-slate-200 rounded-xl overflow-hidden bg-slate-50">
+                    <div className="aspect-[16/10] w-full overflow-hidden">
+                      <MediaFallback
+                        src={campaignImage}
+                        alt={selectedCampaign.campaignItem.title}
+                        className="w-full h-full object-cover"
+                        fallbackLabel={selectedCampaign.campaignItem.itemName}
+                      />
+                    </div>
                   </div>
                 </div>
               </div>

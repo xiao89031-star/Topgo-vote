@@ -147,7 +147,7 @@ export const MerchantCouponRedemption: React.FC = () => {
                   <th className="py-3 px-4">Coupon Code</th>
                   <th className="py-3 px-4">Customer</th>
                   <th className="py-3 px-4">Campaign</th>
-                  <th className="py-3 px-4">Reward Source</th>
+                  <th className="py-3 px-4">Reward Type</th>
                   <th className="py-3 px-4 text-right">Original Price</th>
                   <th className="py-3 px-4 text-right">Discount</th>
                   <th className="py-3 px-4 text-right">Final Payment</th>

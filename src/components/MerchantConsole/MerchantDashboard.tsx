@@ -127,18 +127,6 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
     [myCampaigns, getCampaignLeaderboard, todayStr]
   );
 
-  const statusBars = [
-    { label: 'Draft', count: stats.draft, color: 'bg-slate-400' },
-    { label: 'Pending Review', count: stats.pending_review, color: 'bg-orange-500' },
-    { label: 'Revision Required', count: stats.revision_requested, color: 'bg-amber-500' },
-    { label: 'Approved', count: stats.approved, color: 'bg-sky-500' },
-    { label: 'Published', count: stats.published, color: 'bg-indigo-500' },
-    { label: 'Ongoing', count: stats.ongoing, color: 'bg-emerald-500' },
-    { label: 'Ended', count: stats.ended, color: 'bg-slate-600' },
-    { label: 'Rejected', count: stats.rejected, color: 'bg-rose-500' },
-    { label: 'Cancelled', count: stats.cancelled, color: 'bg-slate-300' },
-  ];
-
   // Chart SVG dimensions
   const chartW = 680;
   const chartH = 220;
@@ -264,10 +252,8 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
         ))}
       </div>
 
-      {/* Chart + Status Overview */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        {/* Campaign Participation Chart */}
-        <div className="xl:col-span-2 bg-white border border-slate-200 rounded-xl p-5 flex flex-col">
+      {/* Campaign Participation Chart */}
+      <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col">
           <div className="flex items-start justify-between gap-3 mb-4">
             <div>
               <h2 className="text-base font-semibold text-slate-900">
@@ -402,41 +388,6 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
               })}
             </svg>
           </div>
-        </div>
-
-        {/* Campaign Status Overview */}
-        <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col">
-          <div className="mb-4">
-            <h2 className="text-base font-semibold text-slate-900">
-              Campaign Status Overview
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Distribution across approval & live workflow states
-            </p>
-          </div>
-
-          <div className="space-y-3 flex-1">
-            {statusBars.map((bar) => {
-              const pct = stats.total > 0 ? Math.round((bar.count / stats.total) * 100) : 0;
-              return (
-                <div key={bar.label} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-700 font-medium">{bar.label}</span>
-                    <span className="font-mono tabular-nums text-slate-600">
-                      {bar.count} <span className="text-slate-400">({pct}%)</span>
-                    </span>
-                  </div>
-                  <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all ${bar.color}`}
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
       </div>
 
       {/* Recent Campaigns & Campaign Performance */}

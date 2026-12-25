@@ -73,6 +73,8 @@ export interface CouponVerificationResult {
 interface TopGoContextValue {
   activeSystem: SystemMode;
   setActiveSystem: (mode: SystemMode) => void;
+  visibleSystems: Record<SystemMode, boolean>;
+  setSystemVisible: (mode: SystemMode, visible: boolean) => void;
   activeMerchantId: string;
   setActiveMerchantId: (merchantId: string) => void;
   activeMerchant: Merchant;
@@ -121,6 +123,7 @@ interface TopGoContextValue {
   submitCampaignForReview: (payload: NewCampaignPayload) => ActionResult;
   duplicateCampaign: (campaignId: string) => ActionResult & { newCampaignId?: string };
   cancelCampaign: (campaignId: string) => ActionResult;
+  setCampaignEnabled: (campaignId: string, enabled: boolean, actorName?: string) => ActionResult;
   runCampaignRandomDraw: (campaignId: string) => ActionResult;
   issueRankRewardCoupon: (campaignId: string, entry: LeaderboardEntry, prizeTitle: string, rank: number) => ActionResult;
   verifyCouponCode: (rawInput: string, merchantId?: string) => CouponVerificationResult;
@@ -151,8 +154,65 @@ const isSameUtcDay = (isoA: string, dateB: Date) => {
   );
 };
 
+const VISIBLE_SYSTEMS_STORAGE_KEY = 'topgo_visible_systems';
+const SYSTEM_MODE_ORDER: SystemMode[] = [
+  'platform_cms',
+  'merchant_console',
+  'merchant_app',
+  'user_app',
+];
+const DEFAULT_VISIBLE_SYSTEMS: Record<SystemMode, boolean> = {
+  platform_cms: true,
+  merchant_console: true,
+  merchant_app: false,
+  user_app: false,
+};
+
+const loadVisibleSystems = (): Record<SystemMode, boolean> => {
+  try {
+    const raw = window.localStorage.getItem(VISIBLE_SYSTEMS_STORAGE_KEY);
+    if (!raw) return DEFAULT_VISIBLE_SYSTEMS;
+    const parsed = JSON.parse(raw) as Partial<Record<SystemMode, boolean>>;
+    const next: Record<SystemMode, boolean> = {
+      platform_cms: typeof parsed.platform_cms === 'boolean' ? parsed.platform_cms : DEFAULT_VISIBLE_SYSTEMS.platform_cms,
+      merchant_console:
+        typeof parsed.merchant_console === 'boolean'
+          ? parsed.merchant_console
+          : DEFAULT_VISIBLE_SYSTEMS.merchant_console,
+      merchant_app:
+        typeof parsed.merchant_app === 'boolean' ? parsed.merchant_app : DEFAULT_VISIBLE_SYSTEMS.merchant_app,
+      user_app: typeof parsed.user_app === 'boolean' ? parsed.user_app : DEFAULT_VISIBLE_SYSTEMS.user_app,
+    };
+    const anyVisible = SYSTEM_MODE_ORDER.some((m) => next[m]);
+    return anyVisible ? next : DEFAULT_VISIBLE_SYSTEMS;
+  } catch {
+    return DEFAULT_VISIBLE_SYSTEMS;
+  }
+};
+
 export const TopGoProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [activeSystem, setActiveSystem] = useState<SystemMode>('platform_cms');
+  const [visibleSystems, setVisibleSystems] = useState<Record<SystemMode, boolean>>(loadVisibleSystems);
+  const [activeSystem, setActiveSystem] = useState<SystemMode>(() => {
+    const initial = loadVisibleSystems();
+    return SYSTEM_MODE_ORDER.find((m) => initial[m]) || 'platform_cms';
+  });
+
+  const setSystemVisible = (mode: SystemMode, visible: boolean) => {
+    setVisibleSystems((prev) => {
+      const next = { ...prev, [mode]: visible };
+      const remaining = SYSTEM_MODE_ORDER.filter((m) => next[m]);
+      if (remaining.length === 0) return prev;
+      try {
+        window.localStorage.setItem(VISIBLE_SYSTEMS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      if (!visible && activeSystem === mode) {
+        setActiveSystem(remaining[0]);
+      }
+      return next;
+    });
+  };
   const [merchants, setMerchants] = useState<Merchant[]>(INITIAL_MERCHANTS);
   const [activeMerchantId, setActiveMerchantId] = useState<string>('m_kopi');
   const [campaigns, setCampaigns] = useState<Campaign[]>(INITIAL_CAMPAIGNS);
@@ -755,6 +815,48 @@ export const TopGoProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return { ok: true, message: `"${source.campaignItem.title}" has been cancelled.` };
   };
 
+  const setCampaignEnabled = (
+    campaignId: string,
+    enabled: boolean,
+    actorName?: string
+  ): ActionResult => {
+    const source = campaigns.find((c) => c.id === campaignId);
+    if (!source) return { ok: false, message: 'Campaign not found.' };
+    if (source.status !== 'live' && source.status !== 'upcoming') {
+      return {
+        ok: false,
+        message: 'Only Approved (Upcoming or Live) campaigns can be enabled or disabled.',
+      };
+    }
+    const currentlyEnabled = source.isEnabled !== false;
+    if (currentlyEnabled === enabled) {
+      return {
+        ok: true,
+        message: `"${source.campaignItem.title}" is already ${enabled ? 'enabled' : 'disabled'}.`,
+      };
+    }
+    const merchant = merchants.find((m) => m.id === source.merchantId);
+    const nowIso = new Date().toISOString();
+    setCampaigns((prev) =>
+      prev.map((c) =>
+        c.id === campaignId
+          ? {
+              ...c,
+              isEnabled: enabled,
+              disabledAt: enabled ? undefined : nowIso,
+              disabledBy: enabled ? undefined : actorName || merchant?.ownerName || 'Merchant',
+            }
+          : c
+      )
+    );
+    return {
+      ok: true,
+      message: enabled
+        ? `"${source.campaignItem.title}" is enabled and visible on TopGo User App.`
+        : `"${source.campaignItem.title}" has been disabled and hidden from TopGo User App.`,
+    };
+  };
+
   const generateCouponCode = () => {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     let suffix = '';
@@ -835,34 +937,28 @@ export const TopGoProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const drawDiscountPct = isDiscountDraw
       ? Math.max(1, Math.min(100, campaign.randomDraw.discountPercent ?? 30))
       : 100;
-    const drawDiscountAmt = Number(((origPrice * drawDiscountPct) / 100).toFixed(2));
-    const drawFinalPayment = Number((origPrice - drawDiscountAmt).toFixed(2));
+    const nowIso = new Date().toISOString();
 
-    const newCoupons: Coupon[] = selectedWinners.map((winner) => ({
-      id: `cp_${Date.now()}_${winner.userId}`,
-      code: generateCouponCode(),
+    // Create unclaimed rewards — Coupon Code is generated ONLY after the user taps Claim Reward
+    const newRewards: ClaimableReward[] = selectedWinners.map((winner) => ({
+      id: `rw_draw_${Date.now()}_${winner.userId}`,
       campaignId: campaign.id,
       campaignTitle: campaign.campaignItem.title,
       merchantId: campaign.merchantId,
       merchantName: campaign.merchantName,
       merchantAddress: merchant?.address || campaign.shopDetails.branchLocation,
+      merchantLogoUrl: merchant?.avatarUrl || campaign.campaignItem.imageUrl,
+      pickupInstructions: campaign.shopDetails.pickupInstructions,
       userId: winner.userId,
-      userName: winner.userName,
-      customerHandle: winner.userHandle,
-      customerEmail:
-        winner.userId === user.id
-          ? user.email
-          : `${winner.userName.toLowerCase().replace(/\s+/g, '.')}@topgo.app`,
       prizeTitle: campaign.randomDraw.prizeTitle,
+      rewardDescription: `Random Draw prize from ${campaign.campaignItem.title}.`,
       rewardImageUrl: prizeImage,
       rewardSource: 'Random Draw',
       rewardType: isDiscountDraw ? 'Discount' : 'Free',
       originalPrice: origPrice,
       discountPercent: drawDiscountPct,
-      discountAmount: drawDiscountAmt,
-      finalPayment: drawFinalPayment,
-      status: 'active',
-      issuedAt: new Date().toISOString(),
+      wonAt: nowIso,
+      claimed: false,
     }));
 
     const drawResults = selectedWinners.map((winner, idx) => ({
@@ -871,11 +967,10 @@ export const TopGoProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       originalRank: winner.originalRank,
       score: winner.score,
       prizeTitle: campaign.randomDraw.prizeTitle,
-      couponId: newCoupons[idx].id,
-      couponCode: newCoupons[idx].code,
+      rewardId: newRewards[idx].id,
     }));
 
-    setCoupons((prev) => [...newCoupons, ...prev]);
+    setClaimableRewards((prev) => [...newRewards, ...prev]);
     setCampaigns((prev) =>
       prev.map((c) =>
         c.id === campaignId
@@ -889,7 +984,7 @@ export const TopGoProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     return {
       ok: true,
-      message: `Random draw completed for ${selectedWinners.length} winner(s). Draw results are now locked.`,
+      message: `Random draw completed for ${selectedWinners.length} winner(s). Coupon codes will be generated after each winner claims their reward.`,
     };
   };
 
@@ -901,49 +996,57 @@ export const TopGoProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   ): ActionResult => {
     const campaign = campaigns.find((c) => c.id === campaignId);
     if (!campaign) return { ok: false, message: 'Campaign not found.' };
-    const existing = coupons.find(
+    const existingCoupon = coupons.find(
       (cp) => cp.campaignId === campaignId && cp.userId === entry.userId && cp.rewardSource === 'Rank Reward'
     );
-    if (existing) {
-      return { ok: false, message: `Rank reward already issued to ${entry.userName} (${existing.code}).` };
+    if (existingCoupon) {
+      return { ok: false, message: `Rank reward already claimed by ${entry.userName} (${existingCoupon.code}).` };
+    }
+    const existingReward = claimableRewards.find(
+      (rw) => rw.campaignId === campaignId && rw.userId === entry.userId && rw.rewardSource === 'Rank Reward'
+    );
+    if (existingReward) {
+      return { ok: false, message: `Rank reward already sent to ${entry.userName}. Waiting for user to claim.` };
     }
     const merchant = merchants.find((m) => m.id === campaign.merchantId);
     const matchingTier = campaign.rankRewards.find((r) => rank >= r.rankFrom && rank <= r.rankTo);
     const pctMatch = prizeTitle.match(/(\d+)%\s*off/i);
-    const discountPercent = pctMatch ? Math.min(100, Number(pctMatch[1])) : 100;
+    const discountPercent =
+      matchingTier?.rewardType === 'Discount'
+        ? Math.min(100, matchingTier.discountPercent ?? 50)
+        : matchingTier?.rewardType === 'Free'
+        ? 100
+        : pctMatch
+        ? Math.min(100, Number(pctMatch[1]))
+        : 100;
     const isFree = discountPercent === 100;
     const origPrice = matchingTier?.retailValue || campaign.campaignItem.retailValue;
-    const discountAmount = Number(((origPrice * discountPercent) / 100).toFixed(2));
-    const finalPayment = Number((origPrice - discountAmount).toFixed(2));
 
-    const coupon: Coupon = {
-      id: `cp_${Date.now()}_${entry.userId}`,
-      code: generateCouponCode(),
+    const reward: ClaimableReward = {
+      id: `rw_rank_${Date.now()}_${entry.userId}`,
       campaignId: campaign.id,
       campaignTitle: campaign.campaignItem.title,
       merchantId: campaign.merchantId,
       merchantName: campaign.merchantName,
       merchantAddress: merchant?.address || campaign.shopDetails.branchLocation,
+      merchantLogoUrl: merchant?.avatarUrl || campaign.campaignItem.imageUrl,
+      pickupInstructions: campaign.shopDetails.pickupInstructions,
       userId: entry.userId,
-      userName: entry.userName,
-      customerHandle: entry.userHandle,
-      customerEmail: `${entry.userName.toLowerCase().replace(/\s+/g, '.')}@topgo.app`,
       prizeTitle,
+      rewardDescription: `Rank #${rank} reward from ${campaign.campaignItem.title}.`,
       rewardImageUrl: campaign.campaignItem.imageUrl,
       rewardSource: 'Rank Reward',
       rankAchieved: rank,
       rewardType: isFree ? 'Free' : 'Discount',
       originalPrice: origPrice,
       discountPercent,
-      discountAmount,
-      finalPayment,
-      status: 'active',
-      issuedAt: new Date().toISOString(),
+      wonAt: new Date().toISOString(),
+      claimed: false,
     };
-    setCoupons((prev) => [coupon, ...prev]);
+    setClaimableRewards((prev) => [reward, ...prev]);
     return {
       ok: true,
-      message: `Issued coupon ${coupon.code} to ${entry.userName}.`,
+      message: `Reward sent to ${entry.userName}. Coupon code will appear once the user clicks Claim.`,
     };
   };
 
@@ -1131,6 +1234,24 @@ export const TopGoProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         r.id === rewardId ? { ...r, claimed: true, claimedCouponId: newCoupon.id } : r
       )
     );
+    if (target.rewardSource === 'Random Draw') {
+      setCampaigns((prev) =>
+        prev.map((c) => {
+          if (c.id !== target.campaignId || !c.randomDraw.drawResults) return c;
+          return {
+            ...c,
+            randomDraw: {
+              ...c.randomDraw,
+              drawResults: c.randomDraw.drawResults.map((w) =>
+                w.userId === target.userId || w.rewardId === rewardId
+                  ? { ...w, couponId: newCoupon.id, couponCode: newCoupon.code }
+                  : w
+              ),
+            },
+          };
+        })
+      );
+    }
 
     return {
       ok: true,
@@ -1251,6 +1372,9 @@ export const TopGoProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (!campaign || campaign.status !== 'live') {
       return { ok: false, message: 'Campaign is not currently live.' };
     }
+    if (campaign.isEnabled === false) {
+      return { ok: false, message: 'This campaign is currently disabled by the merchant.' };
+    }
     if (campaign.drawEntrantIds.includes(user.id)) {
       return { ok: true, message: 'You are already entered in this Random Draw!' };
     }
@@ -1288,6 +1412,9 @@ export const TopGoProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const campaign = campaigns.find((c) => c.id === campaignId);
     if (!campaign || campaign.status !== 'live') {
       return { ok: false, message: 'Campaign is not live.' };
+    }
+    if (campaign.isEnabled === false) {
+      return { ok: false, message: 'This campaign is currently disabled by the merchant.' };
     }
     if (pointsToSpend <= 0) {
       return { ok: false, message: 'Select a valid score amount to boost.' };
@@ -1377,6 +1504,14 @@ export const TopGoProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return {
         ok: false,
         error: 'Comments can only be posted on live campaigns.',
+        earnedScore: 0,
+        withinDailyLimit: false,
+      };
+    }
+    if (campaign.isEnabled === false) {
+      return {
+        ok: false,
+        error: 'This campaign is currently disabled by the merchant.',
         earnedScore: 0,
         withinDailyLimit: false,
       };
@@ -1543,6 +1678,8 @@ export const TopGoProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       value={{
         activeSystem,
         setActiveSystem,
+        visibleSystems,
+        setSystemVisible,
         activeMerchantId,
         setActiveMerchantId,
         activeMerchant,
@@ -1584,6 +1721,7 @@ export const TopGoProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         submitCampaignForReview,
         duplicateCampaign,
         cancelCampaign,
+        setCampaignEnabled,
         runCampaignRandomDraw,
         issueRankRewardCoupon,
         verifyCouponCode,

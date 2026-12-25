@@ -1,10 +1,6 @@
 import React, { useState } from 'react';
 import {
-  LayoutDashboard,
   Megaphone,
-  BarChart3,
-  Store,
-  Settings,
   ChevronDown,
   ChevronRight,
   Lock,
@@ -14,7 +10,7 @@ import {
 } from 'lucide-react';
 import { useTopGo } from '../../context/TopGoContext';
 import { Campaign } from '../../types/topgo';
-import { MerchantDashboard, MerchantCampaignSubView } from './MerchantDashboard';
+import type { MerchantCampaignSubView } from './MerchantDashboard';
 import { MerchantCampaigns } from './MerchantCampaigns';
 import { MerchantWebCreateWizard } from './MerchantWebCreateWizard';
 import { MerchantAnalyticsView } from './MerchantAnalyticsView';
@@ -26,7 +22,6 @@ import {
 } from './MerchantCouponManagementView';
 
 type MerchantSection =
-  | 'dashboard'
   | 'campaigns'
   | 'create'
   | 'coupons'
@@ -37,11 +32,10 @@ type MerchantSection =
 export const MerchantConsoleApp: React.FC = () => {
   const { merchants, campaigns, activeMerchant, activeMerchantId, setActiveMerchantId } = useTopGo();
 
-  const [section, setSection] = useState<MerchantSection>('dashboard');
+  const [section, setSection] = useState<MerchantSection>('campaigns');
   const [campaignSubView, setCampaignSubView] = useState<MerchantCampaignSubView>('all');
   const [campaignMenuOpen, setCampaignMenuOpen] = useState(true);
   const [couponSubView, setCouponSubView] = useState<MerchantCouponSubView>('verify');
-  const [couponMenuOpen, setCouponMenuOpen] = useState(true);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const [selectedCampaignId, setSelectedCampaignId] = useState<string | null>(null);
@@ -73,13 +67,6 @@ export const MerchantConsoleApp: React.FC = () => {
   const openCreateWizard = (campaignId?: string) => {
     setEditingCampaignId(campaignId || null);
     setSection('create');
-    setMobileNavOpen(false);
-  };
-
-  const openCampaignDetail = (campaignId: string) => {
-    setSelectedCampaignId(campaignId);
-    setCampaignSubView('all');
-    setSection('campaigns');
     setMobileNavOpen(false);
   };
 
@@ -125,24 +112,15 @@ export const MerchantConsoleApp: React.FC = () => {
     },
   ];
 
-  const openCouponsSection = (sub: MerchantCouponSubView) => {
+  const openCouponsSection = (sub: MerchantCouponSubView = 'verify') => {
     setCouponSubView(sub);
     setSection('coupons');
     setMobileNavOpen(false);
   };
 
-  const couponSubItems: { id: MerchantCouponSubView; label: string }[] = [
-    { id: 'verify', label: 'Verify & Redeem' },
-    { id: 'redeemed', label: 'Redeemed Coupons' },
-    { id: 'history', label: 'Coupon History' },
-  ];
-
   const activeBreadcrumb = () => {
-    if (section === 'dashboard') return 'Dashboard';
     if (section === 'create') return editingCampaign ? 'Edit Campaign' : 'Create Campaign';
-    if (section === 'coupons') {
-      return couponSubItems.find((i) => i.id === couponSubView)?.label || 'Verify & Redeem';
-    }
+    if (section === 'coupons') return 'Verify & Redeem';
     if (section === 'analytics') return 'Campaign Analytics';
     if (section === 'shop_profile') return 'Shop Profile';
     if (section === 'settings') return 'Settings';
@@ -153,25 +131,7 @@ export const MerchantConsoleApp: React.FC = () => {
 
   const renderNav = () => (
     <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
-      {/* 1. Dashboard */}
-      <button
-        onClick={() => {
-          setSection('dashboard');
-          setMobileNavOpen(false);
-        }}
-        className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${
-          section === 'dashboard'
-            ? 'bg-orange-50 text-orange-700 font-semibold'
-            : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-        }`}
-      >
-        <LayoutDashboard
-          className={`w-4 h-4 shrink-0 ${section === 'dashboard' ? 'text-orange-600' : 'text-slate-400'}`}
-        />
-        <span>Dashboard</span>
-      </button>
-
-      {/* 2. Campaign Management (Collapsible) */}
+      {/* 1. Campaign Management (Collapsible) */}
       <div>
         <button
           onClick={() => setCampaignMenuOpen((prev) => !prev)}
@@ -222,102 +182,19 @@ export const MerchantConsoleApp: React.FC = () => {
         )}
       </div>
 
-      {/* 3. Coupon Management (Collapsible) */}
-      <div>
-        <button
-          onClick={() => setCouponMenuOpen((prev) => !prev)}
-          className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${
-            section === 'coupons'
-              ? 'text-slate-900 bg-slate-50 font-semibold'
-              : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-          }`}
-        >
-          <span className="flex items-center gap-2.5">
-            <QrCode
-              className={`w-4 h-4 shrink-0 ${
-                section === 'coupons' ? 'text-orange-600' : 'text-slate-400'
-              }`}
-            />
-            <span>Coupon Management</span>
-          </span>
-          {couponMenuOpen ? (
-            <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-          ) : (
-            <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-          )}
-        </button>
-
-        {couponMenuOpen && (
-          <div className="mt-1 ml-4 pl-3 border-l border-slate-200 space-y-0.5">
-            {couponSubItems.map((sub) => (
-              <button
-                key={sub.id}
-                onClick={() => openCouponsSection(sub.id)}
-                className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
-                  section === 'coupons' && couponSubView === sub.id
-                    ? 'bg-orange-50 text-orange-700 font-semibold'
-                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                }`}
-              >
-                <span className="truncate">{sub.label}</span>
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* 4. Campaign Analytics */}
+      {/* 3. Coupon Management */}
       <button
-        onClick={() => {
-          setSection('analytics');
-          setMobileNavOpen(false);
-        }}
+        onClick={() => openCouponsSection('verify')}
         className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${
-          section === 'analytics'
+          section === 'coupons'
             ? 'bg-orange-50 text-orange-700 font-semibold'
             : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
         }`}
       >
-        <BarChart3
-          className={`w-4 h-4 shrink-0 ${section === 'analytics' ? 'text-orange-600' : 'text-slate-400'}`}
+        <QrCode
+          className={`w-4 h-4 shrink-0 ${section === 'coupons' ? 'text-orange-600' : 'text-slate-400'}`}
         />
-        <span>Campaign Analytics</span>
-      </button>
-
-      {/* 4. Shop Profile */}
-      <button
-        onClick={() => {
-          setSection('shop_profile');
-          setMobileNavOpen(false);
-        }}
-        className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${
-          section === 'shop_profile'
-            ? 'bg-orange-50 text-orange-700 font-semibold'
-            : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-        }`}
-      >
-        <Store
-          className={`w-4 h-4 shrink-0 ${section === 'shop_profile' ? 'text-orange-600' : 'text-slate-400'}`}
-        />
-        <span>Shop Profile</span>
-      </button>
-
-      {/* 5. Settings */}
-      <button
-        onClick={() => {
-          setSection('settings');
-          setMobileNavOpen(false);
-        }}
-        className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${
-          section === 'settings'
-            ? 'bg-orange-50 text-orange-700 font-semibold'
-            : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-        }`}
-      >
-        <Settings
-          className={`w-4 h-4 shrink-0 ${section === 'settings' ? 'text-orange-600' : 'text-slate-400'}`}
-        />
-        <span>Settings</span>
+        <span>Coupon Management</span>
       </button>
     </nav>
   );
@@ -419,14 +296,6 @@ export const MerchantConsoleApp: React.FC = () => {
         </div>
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1320px] w-full">
-          {section === 'dashboard' && (
-            <MerchantDashboard
-              onCreateCampaign={() => openCreateWizard()}
-              onOpenCampaigns={openCampaignsList}
-              onViewCampaign={openCampaignDetail}
-            />
-          )}
-
           {section === 'campaigns' && (
             <MerchantCampaigns
               subView={campaignSubView}

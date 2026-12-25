@@ -110,12 +110,19 @@ export const MerchantAppCoupons: React.FC<MerchantAppCouponsProps> = ({
 
   const sampleScans = useMemo(() => {
     const myValid = myCoupons.find((c) => getCouponComputedStatus(c) === 'active');
+    const myValidDiscount = myCoupons.find(
+      (c) => getCouponComputedStatus(c) === 'active' && c.rewardType === 'Discount'
+    );
     const myRedeemed = myCoupons.find((c) => getCouponComputedStatus(c) === 'redeemed');
     const myExpired = myCoupons.find((c) => getCouponComputedStatus(c) === 'expired');
     const myRevoked = myCoupons.find((c) => getCouponComputedStatus(c) === 'revoked');
     const wrongShop = coupons.find((c) => c.merchantId !== activeMerchant.id);
     return [
       myValid && { label: `Valid · ${myValid.code}`, payload: `TOPGO|${myValid.id}|${myValid.code}` },
+      myValidDiscount && myValidDiscount.id !== myValid?.id && {
+        label: `Discount ${myValidDiscount.discountPercent}% · ${myValidDiscount.code}`,
+        payload: `TOPGO|${myValidDiscount.id}|${myValidDiscount.code}`,
+      },
       myRedeemed && { label: `Redeemed · ${myRedeemed.code}`, payload: `TOPGO|${myRedeemed.id}|${myRedeemed.code}` },
       myExpired && { label: `Expired · ${myExpired.code}`, payload: `TOPGO|${myExpired.id}|${myExpired.code}` },
       myRevoked && { label: `Revoked · ${myRevoked.code}`, payload: `TOPGO|${myRevoked.id}|${myRevoked.code}` },
@@ -198,10 +205,22 @@ export const MerchantAppCoupons: React.FC<MerchantAppCouponsProps> = ({
           {/* Redemption Success Banner */}
           {redeemSuccess && (
             <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-1">
-              <div className="flex items-center gap-2 text-xs font-bold text-emerald-900">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                <span>Redemption Confirmed!</span>
+              <div className="flex items-center justify-between gap-2 text-xs font-bold text-emerald-900">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>Redemption Confirmed!</span>
+                </div>
+                <span className="font-mono tabular-nums">
+                  {redeemSuccess.rewardType === 'Free'
+                    ? '$0.00 (Free)'
+                    : `Paid $${redeemSuccess.finalPayment.toFixed(2)}`}
+                </span>
               </div>
+              {redeemSuccess.rewardType === 'Discount' && (
+                <div className="text-[11px] font-mono text-emerald-800 pl-6">
+                  Orig ${redeemSuccess.originalPrice.toFixed(2)} · -{redeemSuccess.discountPercent}% (-${redeemSuccess.discountAmount.toFixed(2)})
+                </div>
+              )}
               <div className="text-[11px] text-emerald-800 pl-6">
                 {redeemSuccess.code} · {redeemSuccess.redeemedAt ? new Date(redeemSuccess.redeemedAt).toLocaleString() : 'Now'} · {redeemSuccess.redeemedBy}
               </div>
@@ -251,12 +270,44 @@ export const MerchantAppCoupons: React.FC<MerchantAppCouponsProps> = ({
                     </span>
                   </div>
 
+                  {/* Payment Breakdown Card */}
+                  {(() => {
+                    const cp = verification.coupon;
+                    const isRedeemed = getCouponComputedStatus(cp) === 'redeemed';
+                    if (cp.rewardType === 'Discount') {
+                      return (
+                        <div className="p-3 rounded-xl bg-orange-50 border border-orange-200 space-y-1 font-mono tabular-nums">
+                          <div className="flex justify-between text-[11px] text-slate-600">
+                            <span>Original Price</span>
+                            <span>${cp.originalPrice.toFixed(2)}</span>
+                          </div>
+                          <div className="flex justify-between text-[11px] text-orange-700">
+                            <span>Discount ({cp.discountPercent}% OFF)</span>
+                            <span>-${cp.discountAmount.toFixed(2)}</span>
+                          </div>
+                          <div className="flex justify-between items-baseline pt-1 border-t border-orange-200/70">
+                            <span className="text-[11px] font-sans font-bold text-orange-800">
+                              {isRedeemed ? 'Customer Paid' : 'Customer to Pay'}
+                            </span>
+                            <span className="text-lg font-extrabold text-orange-900">
+                              ${cp.finalPayment.toFixed(2)}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    }
+                    return (
+                      <div className="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 flex items-center justify-between font-mono">
+                        <span className="text-[11px] font-sans font-semibold text-emerald-800">
+                          Free Reward (${cp.originalPrice.toFixed(2)} value)
+                        </span>
+                        <span className="text-sm font-extrabold text-emerald-900">$0.00</span>
+                      </div>
+                    );
+                  })()}
+
                   <dl className="grid grid-cols-2 gap-x-3 gap-y-2.5 pt-2 border-t border-slate-100">
-                    <div>
-                      <dt className="text-[10px] text-slate-500">Coupon ID</dt>
-                      <dd className="font-mono font-semibold text-slate-800 truncate">{verification.coupon.id}</dd>
-                    </div>
-                    <div>
+                    <div className="col-span-2">
                       <dt className="text-[10px] text-slate-500">Customer</dt>
                       <dd className="font-semibold text-slate-900 truncate">
                         {verification.coupon.userName} ({verification.coupon.userId.toUpperCase()})
@@ -279,7 +330,7 @@ export const MerchantAppCoupons: React.FC<MerchantAppCouponsProps> = ({
                       <dd className="font-mono font-semibold text-orange-700">
                         {verification.coupon.rewardType === 'Free'
                           ? '100% Free'
-                          : `${verification.coupon.discountPercent}% OFF`}
+                          : `${verification.coupon.discountPercent}% OFF (-$${verification.coupon.discountAmount.toFixed(2)})`}
                       </dd>
                     </div>
                     <div>
@@ -392,6 +443,16 @@ export const MerchantAppCoupons: React.FC<MerchantAppCouponsProps> = ({
                     <div className="text-[11px] text-slate-500 truncate">
                       {cp.userName} · {cp.campaignTitle}
                     </div>
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums pt-0.5">
+                      <span className="text-slate-500">
+                        {cp.rewardType === 'Free'
+                          ? `Free (Orig $${cp.originalPrice.toFixed(2)})`
+                          : `Orig $${cp.originalPrice.toFixed(2)} · -${cp.discountPercent}%`}
+                      </span>
+                      <span className={`font-bold ${cp.rewardType === 'Discount' ? 'text-orange-700' : 'text-emerald-700'}`}>
+                        {status === 'redeemed' ? 'Paid' : 'Pay'} ${cp.finalPayment.toFixed(2)}
+                      </span>
+                    </div>
                     <div className="text-[10px] font-mono text-slate-500 pt-1 border-t border-slate-100 flex justify-between gap-2">
                       <span>{cp.redeemedAt ? new Date(cp.redeemedAt).toLocaleDateString() : 'Not redeemed'}</span>
                       <span className="truncate">{cp.redeemedBy || '—'}</span>
@@ -413,6 +474,29 @@ export const MerchantAppCoupons: React.FC<MerchantAppCouponsProps> = ({
               Redeem <span className="font-mono font-bold">{verification.coupon.code}</span> for{' '}
               <strong>{verification.coupon.userName}</strong>? This cannot be undone.
             </p>
+            <div className="p-2.5 rounded-xl bg-orange-50 border border-orange-200 font-mono text-[11px] tabular-nums space-y-0.5">
+              {verification.coupon.rewardType === 'Discount' ? (
+                <>
+                  <div className="flex justify-between text-slate-600">
+                    <span>Original Price</span>
+                    <span>${verification.coupon.originalPrice.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between text-orange-700">
+                    <span>Discount (-{verification.coupon.discountPercent}%)</span>
+                    <span>-${verification.coupon.discountAmount.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between text-xs font-extrabold text-slate-900 pt-1 border-t border-orange-200/70">
+                    <span>Amount to Collect</span>
+                    <span className="text-orange-700">${verification.coupon.finalPayment.toFixed(2)}</span>
+                  </div>
+                </>
+              ) : (
+                <div className="flex justify-between items-center text-emerald-800">
+                  <span className="font-sans font-semibold">Free Reward</span>
+                  <span className="text-xs font-extrabold">$0.00</span>
+                </div>
+              )}
+            </div>
             <div className="flex justify-end gap-2 pt-1">
               <button
                 type="button"

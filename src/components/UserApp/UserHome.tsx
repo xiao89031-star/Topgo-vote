@@ -14,8 +14,8 @@ export const UserHome: React.FC<UserHomeProps> = ({ onOpenCampaign, onNavigateSc
   const [claimToast, setClaimToast] = useState<string | null>(null);
   const unclaimedRewards = claimableRewards.filter((r) => r.userId === user.id && !r.claimed);
 
-  // Only Platform Admin-approved LIVE campaigns appear in TopGo User App
-  const liveCampaigns = campaigns.filter((c) => c.status === 'live');
+  // Only Platform Admin-approved, enabled LIVE campaigns appear in TopGo User App
+  const liveCampaigns = campaigns.filter((c) => c.status === 'live' && c.isEnabled !== false);
   const categories = ['All', ...Array.from(new Set(liveCampaigns.map((c) => c.category)))];
 
   const filtered = liveCampaigns.filter(
