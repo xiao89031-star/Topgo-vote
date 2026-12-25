@@ -4,10 +4,10 @@ import { useTopGo } from '../../context/TopGoContext';
 import { StatusLabel } from '../shared/StatusLabel';
 
 const LOGO_PRESETS = [
-  '/src/assets/images/reward_iced_latte_croissant_1797576852994.jpg',
-  '/src/assets/images/reward_espresso_drink_1797576853672.jpg',
-  '/src/assets/images/reward_matcha_latte_1797576856465.jpg',
-  '/src/assets/images/reward_botanical_serum_1797576856564.jpg',
+  './src/assets/images/reward_iced_latte_croissant_1797576852994.jpg',
+  './src/assets/images/reward_espresso_drink_1797576853672.jpg',
+  './src/assets/images/reward_matcha_latte_1797576856465.jpg',
+  './src/assets/images/reward_botanical_serum_1797576856564.jpg',
 ];
 
 export const StoreSettingsView: React.FC = () => {

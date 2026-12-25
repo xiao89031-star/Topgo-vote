@@ -32,23 +32,23 @@ const MAX_RANK_TIERS = 5;
 const PRESET_IMAGES = [
   {
     label: 'Craft Iced Coffee & Croissant',
-    url: '/src/assets/images/campaign_artisan_coffee.svg',
+    url: './src/assets/images/campaign_artisan_coffee.svg',
   },
   {
     label: 'Artisan Pistachio Bakery',
-    url: '/src/assets/images/campaign_sourdough_bakery.svg',
+    url: './src/assets/images/campaign_sourdough_bakery.svg',
   },
   {
     label: 'Ceremonial Matcha Set',
-    url: '/src/assets/images/campaign_matcha_set.svg',
+    url: './src/assets/images/campaign_matcha_set.svg',
   },
   {
     label: 'Sage Wireless Earbuds',
-    url: '/src/assets/images/campaign_wireless_earbuds.svg',
+    url: './src/assets/images/campaign_wireless_earbuds.svg',
   },
   {
     label: 'Botanical Facial Serum',
-    url: '/src/assets/images/campaign_skincare_serum.svg',
+    url: './src/assets/images/campaign_skincare_serum.svg',
   },
 ];
 

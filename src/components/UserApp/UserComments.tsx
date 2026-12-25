@@ -10,15 +10,15 @@ interface UserCommentsProps {
 const SAMPLE_MEDIA = [
   {
     label: 'Cafe Photo',
-    url: '/src/assets/images/campaign_artisan_coffee.svg',
+    url: './src/assets/images/campaign_artisan_coffee.svg',
   },
   {
     label: 'Bakery Shot',
-    url: '/src/assets/images/campaign_sourdough_bakery.svg',
+    url: './src/assets/images/campaign_sourdough_bakery.svg',
   },
   {
     label: 'Matcha Shot',
-    url: '/src/assets/images/campaign_matcha_set.svg',
+    url: './src/assets/images/campaign_matcha_set.svg',
   },
 ];
 

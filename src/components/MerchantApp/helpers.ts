@@ -13,13 +13,13 @@ export type CampaignListTab =
   | 'ended';
 
 export const CAMPAIGN_IMAGE_PRESETS: { label: string; url: string }[] = [
-  { label: 'Iced Latte & Croissant', url: '/src/assets/images/reward_iced_latte_croissant_1797576852994.jpg' },
-  { label: 'Signature Espresso', url: '/src/assets/images/reward_espresso_drink_1797576853672.jpg' },
-  { label: 'Ceremonial Matcha', url: '/src/assets/images/reward_matcha_latte_1797576856465.jpg' },
-  { label: 'Botanical Serum', url: '/src/assets/images/reward_botanical_serum_1797576856564.jpg' },
-  { label: 'Artisan Coffee', url: '/src/assets/images/campaign_artisan_coffee.svg' },
-  { label: 'Sourdough Bakery', url: '/src/assets/images/campaign_sourdough_bakery.svg' },
-  { label: 'Wireless Earbuds', url: '/src/assets/images/campaign_wireless_earbuds.svg' },
+  { label: 'Iced Latte & Croissant', url: './src/assets/images/reward_iced_latte_croissant_1797576852994.jpg' },
+  { label: 'Signature Espresso', url: './src/assets/images/reward_espresso_drink_1797576853672.jpg' },
+  { label: 'Ceremonial Matcha', url: './src/assets/images/reward_matcha_latte_1797576856465.jpg' },
+  { label: 'Botanical Serum', url: './src/assets/images/reward_botanical_serum_1797576856564.jpg' },
+  { label: 'Artisan Coffee', url: './src/assets/images/campaign_artisan_coffee.svg' },
+  { label: 'Sourdough Bakery', url: './src/assets/images/campaign_sourdough_bakery.svg' },
+  { label: 'Wireless Earbuds', url: './src/assets/images/campaign_wireless_earbuds.svg' },
 ];
 
 export const toIsoDate = (d: Date): string => {
