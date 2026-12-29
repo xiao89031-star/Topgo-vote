@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { Award, Search, SlidersHorizontal } from 'lucide-react';
 import { useTopGo } from '../../context/TopGoContext';
-import { CouponStatus } from '../../types/topgo';
+import { Coupon, CouponStatus } from '../../types/topgo';
 import { StatusLabel } from '../shared/StatusLabel';
+import { MediaFallback } from '../shared/MediaFallback';
 import { RewardSettingsView } from './RewardSettingsView';
 
 const formatCurrency = (amount: number) =>
@@ -15,11 +16,16 @@ const formatDateShort = (iso: string) => {
 };
 
 export const RewardManagementView: React.FC = () => {
-  const { coupons, getCouponComputedStatus } = useTopGo();
+  const { coupons, campaigns, getCouponComputedStatus } = useTopGo();
   const [activeTab, setActiveTab] = useState<'coupons' | 'policy'>('coupons');
   const [search, setSearch] = useState('');
   const [sourceFilter, setSourceFilter] = useState<'all' | 'Rank Reward' | 'Random Draw'>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | CouponStatus>('all');
+
+  const getCouponImageUrl = (cp: Coupon) => {
+    const matchedCampaign = campaigns.find((c) => c.id === cp.campaignId);
+    return cp.rewardImageUrl || matchedCampaign?.campaignItem.imageUrl || '';
+  };
 
   const stats = useMemo(() => {
     const rankCount = coupons.filter((c) => c.rewardSource === 'Rank Reward').length;
@@ -197,10 +203,22 @@ export const RewardManagementView: React.FC = () => {
                           )}
                         </td>
                         <td className="py-3 px-4">
-                          <div className="font-medium text-slate-900 truncate max-w-[200px]">
-                            {cp.campaignTitle}
+                          <div className="flex items-center gap-3 min-w-[200px]">
+                            <MediaFallback
+                              src={getCouponImageUrl(cp)}
+                              alt={cp.campaignTitle}
+                              className="w-9 h-9 rounded-lg object-cover border border-slate-200 shrink-0"
+                              fallbackLabel={cp.campaignTitle}
+                            />
+                            <div className="min-w-0">
+                              <div className="font-medium text-slate-900 truncate max-w-[200px]">
+                                {cp.campaignTitle}
+                              </div>
+                              <div className="text-[11px] text-slate-500 truncate max-w-[200px]">
+                                {cp.merchantName}
+                              </div>
+                            </div>
                           </div>
-                          <div className="text-[11px] text-slate-500">{cp.merchantName}</div>
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap text-slate-700">
                           {cp.rewardSource}
@@ -214,9 +232,6 @@ export const RewardManagementView: React.FC = () => {
                           >
                             {cp.rewardType === 'Free' ? 'Free' : `${cp.discountPercent}% OFF`}
                           </span>
-                          <div className="text-[11px] text-slate-500 truncate max-w-[160px]">
-                            {cp.prizeTitle}
-                          </div>
                         </td>
                         <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-900 font-semibold whitespace-nowrap">
                           {formatCurrency(cp.discountAmount)}

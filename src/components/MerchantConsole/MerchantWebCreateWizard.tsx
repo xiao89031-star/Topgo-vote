@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   ChevronLeft,
@@ -14,6 +14,10 @@ import {
   Save,
   Store,
   Info,
+  ImageIcon,
+  RefreshCw,
+  ZoomIn,
+  X,
 } from 'lucide-react';
 import { useTopGo } from '../../context/TopGoContext';
 import { Campaign, RankRewardTier } from '../../types/topgo';
@@ -49,6 +53,25 @@ const STEPS: { id: WizardStep; title: string; subtitle: string }[] = [
   { id: 4, title: 'Review & Submit', subtitle: 'Confirm & send' },
 ];
 
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MIN_IMAGE_DIMENSION = 400;
+const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png']);
+const ALLOWED_EXTENSIONS = /\.(jpe?g|png)$/i;
+
+interface UploadedImageMeta {
+  name: string;
+  size: number;
+  width: number;
+  height: number;
+  objectUrl: string;
+}
+
+const formatFileSize = (bytes: number): string => {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+};
+
 export const MerchantWebCreateWizard: React.FC<MerchantWebCreateWizardProps> = ({
   initialCampaign,
   onComplete,
@@ -78,6 +101,29 @@ export const MerchantWebCreateWizard: React.FC<MerchantWebCreateWizardProps> = (
   const [imageUrl, setImageUrl] = useState(
     initialCampaign?.campaignItem.imageUrl || CAMPAIGN_IMAGE_PRESETS[0].url
   );
+  const [uploadedImage, setUploadedImage] = useState<UploadedImageMeta | null>(null);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const [showImageLightbox, setShowImageLightbox] = useState(false);
+  const activeObjectUrlRef = useRef<string | null>(null);
+  const submittedRef = useRef(false);
+
+  useEffect(() => {
+    return () => {
+      if (activeObjectUrlRef.current && !submittedRef.current) {
+        URL.revokeObjectURL(activeObjectUrlRef.current);
+        activeObjectUrlRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!showImageLightbox) return;
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') setShowImageLightbox(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showImageLightbox]);
   const [startDate, setStartDate] = useState(
     initialCampaign?.campaignItem.startDate
       ? toDateTimeLocal(initialCampaign.campaignItem.startDate, '01:00')
@@ -125,14 +171,81 @@ export const MerchantWebCreateWizard: React.FC<MerchantWebCreateWizardProps> = (
     String(initialCampaign?.randomDraw.winnerCount ?? 10)
   );
 
+  const revokeActiveObjectUrl = () => {
+    if (activeObjectUrlRef.current) {
+      URL.revokeObjectURL(activeObjectUrlRef.current);
+      activeObjectUrlRef.current = null;
+    }
+  };
+
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    // Reset input so selecting the same file again still triggers onChange
+    e.target.value = '';
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') setImageUrl(reader.result);
+
+    const mimeLower = file.type.toLowerCase();
+    const isAllowedMime = mimeLower ? ALLOWED_MIME_TYPES.has(mimeLower) : ALLOWED_EXTENSIONS.test(file.name);
+    const isAllowedExt = ALLOWED_EXTENSIONS.test(file.name);
+
+    if (!isAllowedMime || !isAllowedExt) {
+      setImageError('Unsupported file format. Please upload JPG or PNG.');
+      return;
+    }
+
+    if (file.size > MAX_IMAGE_BYTES) {
+      setImageError('File size exceeds 5 MB. Please upload a smaller image.');
+      return;
+    }
+
+    const candidateUrl = URL.createObjectURL(file);
+    const img = new Image();
+
+    img.onload = () => {
+      const width = img.naturalWidth;
+      const height = img.naturalHeight;
+
+      if (width < MIN_IMAGE_DIMENSION || height < MIN_IMAGE_DIMENSION) {
+        URL.revokeObjectURL(candidateUrl);
+        setImageError('Image dimensions are too small. Minimum size is 400 × 400 px.');
+        return;
+      }
+
+      revokeActiveObjectUrl();
+      activeObjectUrlRef.current = candidateUrl;
+      setImageError(null);
+      setUploadedImage({
+        name: file.name,
+        size: file.size,
+        width,
+        height,
+        objectUrl: candidateUrl,
+      });
+      setImageUrl(candidateUrl);
     };
-    reader.readAsDataURL(file);
+
+    img.onerror = () => {
+      URL.revokeObjectURL(candidateUrl);
+      setImageError('Unable to read this image. Please upload a valid JPG or PNG file.');
+    };
+
+    img.src = candidateUrl;
+  };
+
+  const handleRemoveImage = () => {
+    revokeActiveObjectUrl();
+    setUploadedImage(null);
+    setImageUrl('');
+    setImageError(null);
+    setShowImageLightbox(false);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleSelectPreset = (presetUrl: string) => {
+    revokeActiveObjectUrl();
+    setUploadedImage(null);
+    setImageUrl(presetUrl);
+    setImageError(null);
   };
 
   const rankValidationError = useMemo(() => {
@@ -183,6 +296,7 @@ export const MerchantWebCreateWizard: React.FC<MerchantWebCreateWizardProps> = (
       if (new Date(startDate).getTime() >= new Date(endDate).getTime()) {
         return 'Start Date & Time must be before End Date & Time.';
       }
+      if (!imageUrl) return 'Please upload a campaign image or select a preset photo.';
     }
     if (targetStep === 2) {
       return rankValidationError;
@@ -300,7 +414,7 @@ export const MerchantWebCreateWizard: React.FC<MerchantWebCreateWizardProps> = (
         itemName: resolvedItemName,
         description: description.trim() || `Participate and earn your chance to win ${resolvedItemName} at ${activeMerchant.name}.`,
         retailValue: priceNum,
-        imageUrl,
+        imageUrl: imageUrl || CAMPAIGN_IMAGE_PRESETS[0].url,
         startDate: startDate || defaultStart,
         endDate: endDate || defaultEnd,
       },
@@ -309,7 +423,7 @@ export const MerchantWebCreateWizard: React.FC<MerchantWebCreateWizardProps> = (
       randomDraw: {
         enabled: drawEnabled,
         prizeTitle: drawTitle,
-        imageUrl,
+        imageUrl: imageUrl || CAMPAIGN_IMAGE_PRESETS[0].url,
         retailValue: priceNum,
         winnerCount: drawEnabled ? Math.max(1, Math.floor(Number(drawWinnerCount) || 1)) : 0,
         minScoreToEnter: 10,
@@ -324,6 +438,7 @@ export const MerchantWebCreateWizard: React.FC<MerchantWebCreateWizardProps> = (
       return;
     }
 
+    submittedRef.current = true;
     onComplete(asDraft);
   };
 
@@ -505,47 +620,138 @@ export const MerchantWebCreateWizard: React.FC<MerchantWebCreateWizardProps> = (
             </div>
 
             {/* Image Picker */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-medium text-slate-700">Item Image</label>
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-orange-700 bg-orange-50 hover:bg-orange-100 rounded-lg transition-colors"
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>Upload Image</span>
-                </button>
+            <div className="space-y-3 pt-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700">
+                    Item Image <span className="text-rose-500">*</span>
+                  </label>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    JPG or PNG only · Max 5 MB · Recommended 1200 × 1200 px (1:1) · Min 400 × 400 px
+                  </p>
+                </div>
+                {imageUrl && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-orange-700 bg-orange-50 hover:bg-orange-100 rounded-lg transition-colors"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>Replace Image</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleRemoveImage}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 rounded-lg transition-colors"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Remove Image</span>
+                    </button>
+                  </div>
+                )}
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept="image/*"
+                  accept=".jpg,.jpeg,.png,image/jpeg,image/png"
                   onChange={handleImageUpload}
                   className="hidden"
                 />
               </div>
 
+              {imageError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 px-3.5 py-2.5 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg"
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                  <span>{imageError}</span>
+                </div>
+              )}
+
               <div className="flex flex-col sm:flex-row gap-4 items-start">
-                <img
-                  src={imageUrl}
-                  alt="Campaign item preview"
-                  className="w-full sm:w-44 h-36 rounded-xl object-cover border border-slate-200 shrink-0"
-                />
-                <div className="flex-1">
+                {/* Main Preview Area or Empty Upload State */}
+                {imageUrl ? (
+                  <div className="w-full sm:w-48 shrink-0 space-y-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowImageLightbox(true)}
+                      aria-label="View larger image preview"
+                      className="group relative block w-full aspect-square rounded-xl overflow-hidden border border-slate-200 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-orange-500/30"
+                    >
+                      <img
+                        src={imageUrl}
+                        alt="Campaign item preview"
+                        className="w-full h-full object-cover"
+                      />
+                      <span className="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/30 transition-colors flex items-center justify-center">
+                        <span className="opacity-0 group-hover:opacity-100 transition-opacity inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900/80 text-white text-[11px] font-medium">
+                          <ZoomIn className="w-3.5 h-3.5" />
+                          <span>Preview</span>
+                        </span>
+                      </span>
+                    </button>
+
+                    {uploadedImage ? (
+                      <div className="px-2.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] space-y-0.5">
+                        <div className="font-medium text-slate-800 truncate" title={uploadedImage.name}>
+                          {uploadedImage.name}
+                        </div>
+                        <div className="text-slate-500 font-mono tabular-nums">
+                          {formatFileSize(uploadedImage.size)} · {uploadedImage.width} × {uploadedImage.height} px
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-600 truncate">
+                        Preset:{' '}
+                        <span className="font-medium text-slate-800">
+                          {CAMPAIGN_IMAGE_PRESETS.find((p) => p.url === imageUrl)?.label || 'Selected Image'}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="w-full sm:w-48 aspect-square shrink-0 rounded-xl border-2 border-dashed border-slate-300 hover:border-orange-400 hover:bg-orange-50/40 bg-slate-50/70 transition-colors flex flex-col items-center justify-center gap-2 p-4 text-center"
+                  >
+                    <span className="w-10 h-10 rounded-lg bg-orange-50 text-orange-600 flex items-center justify-center">
+                      <ImageIcon className="w-5 h-5" />
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-orange-600 hover:bg-orange-700 rounded-lg transition-colors">
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>Upload Image</span>
+                    </span>
+                    <span className="text-[11px] text-slate-500 leading-tight">
+                      JPG or PNG · Max 5 MB
+                    </span>
+                  </button>
+                )}
+
+                {/* Preset Image Gallery */}
+                <div className="flex-1 w-full">
                   <div className="text-[11px] text-slate-500 mb-2">Or select a preset photo:</div>
                   <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
                     {CAMPAIGN_IMAGE_PRESETS.map((preset) => {
-                      const selected = imageUrl === preset.url;
+                      const selected = !uploadedImage && imageUrl === preset.url;
                       return (
                         <button
                           key={preset.url}
                           type="button"
-                          onClick={() => setImageUrl(preset.url)}
+                          onClick={() => handleSelectPreset(preset.url)}
                           className={`group relative rounded-lg overflow-hidden border-2 transition-colors ${
-                            selected ? 'border-orange-600' : 'border-slate-200 hover:border-slate-300'
+                            selected
+                              ? 'border-orange-600 ring-2 ring-orange-500/20'
+                              : 'border-slate-200 hover:border-slate-300'
                           }`}
                         >
                           <img src={preset.url} alt={preset.label} className="w-full h-14 object-cover" />
+                          {selected && (
+                            <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-orange-600 text-white flex items-center justify-center shadow-sm">
+                              <Check className="w-2.5 h-2.5" strokeWidth={3} />
+                            </span>
+                          )}
                           <div className="text-[10px] font-medium text-slate-700 truncate px-1 py-0.5 bg-white">
                             {preset.label}
                           </div>
@@ -1046,6 +1252,52 @@ export const MerchantWebCreateWizard: React.FC<MerchantWebCreateWizardProps> = (
           </div>
         </div>
       </div>
+
+      {/* Larger Image Preview Modal */}
+      {showImageLightbox && imageUrl && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/75 flex items-center justify-center p-4"
+          onClick={() => setShowImageLightbox(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Campaign item image preview"
+        >
+          <div
+            className="relative bg-white rounded-2xl overflow-hidden max-w-2xl w-full shadow-2xl border border-slate-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-sm font-semibold text-slate-900 truncate">
+                  {uploadedImage
+                    ? uploadedImage.name
+                    : CAMPAIGN_IMAGE_PRESETS.find((p) => p.url === imageUrl)?.label || 'Campaign Item Image'}
+                </div>
+                {uploadedImage && (
+                  <div className="text-[11px] text-slate-500 font-mono tabular-nums">
+                    {formatFileSize(uploadedImage.size)} · {uploadedImage.width} × {uploadedImage.height} px
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowImageLightbox(false)}
+                aria-label="Close preview"
+                className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="bg-slate-50 p-4 flex items-center justify-center">
+              <img
+                src={imageUrl}
+                alt="Campaign item enlarged preview"
+                className="max-h-[70vh] w-auto rounded-lg object-contain border border-slate-200 bg-white"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
