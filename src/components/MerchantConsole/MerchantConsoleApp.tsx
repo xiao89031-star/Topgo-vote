@@ -131,6 +131,8 @@ export const MerchantConsoleApp: React.FC = () => {
 
   const renderNav = () => (
     <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
+      <div className="px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Campaign Operations</div>
+
       {/* 1. Campaign Center (Collapsible) */}
       <div>
         <button
@@ -181,6 +183,8 @@ export const MerchantConsoleApp: React.FC = () => {
           </div>
         )}
       </div>
+
+      <div className="px-3 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Engagement & Rewards</div>
 
       {/* 3. Rewards & Coupons */}
       <button
