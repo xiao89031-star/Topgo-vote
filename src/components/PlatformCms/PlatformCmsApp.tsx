@@ -156,6 +156,8 @@ export const PlatformCmsApp: React.FC = () => {
         <span>Dashboard</span>
       </button>
 
+      <div className="px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Campaign Operations</div>
+
       {/* 2. Campaign Center */}
       <div>
         <button
@@ -279,6 +281,8 @@ export const PlatformCmsApp: React.FC = () => {
         )}
       </div>
 
+      <div className="px-3 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Marketplace</div>
+
       {/* 4. Merchant Management */}
       <button
         type="button"
@@ -303,6 +307,8 @@ export const PlatformCmsApp: React.FC = () => {
           </span>
         )}
       </button>
+
+      <div className="px-3 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Performance & Rewards</div>
 
       {/* 5. Analytics & Reports */}
       <button
@@ -379,6 +385,8 @@ export const PlatformCmsApp: React.FC = () => {
           </div>
         )}
       </div>
+
+      <div className="px-3 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">System Administration</div>
 
       {/* 8. Admin Users & Permissions */}
       <button
