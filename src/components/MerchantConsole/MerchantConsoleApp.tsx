@@ -121,7 +121,7 @@ export const MerchantConsoleApp: React.FC = () => {
   const activeBreadcrumb = () => {
     if (section === 'create') return editingCampaign ? 'Edit Campaign' : 'Create Campaign';
     if (section === 'coupons') return 'Verify & Redeem';
-    if (section === 'analytics') return 'Campaign Analytics';
+    if (section === 'analytics') return 'Analytics & Reports';
     if (section === 'shop_profile') return 'Shop Profile';
     if (section === 'settings') return 'Settings';
     if (selectedCampaignId) return 'Campaign Detail';
@@ -194,8 +194,35 @@ export const MerchantConsoleApp: React.FC = () => {
         <QrCode
           className={`w-4 h-4 shrink-0 ${section === 'coupons' ? 'text-orange-600' : 'text-slate-400'}`}
         />
-        <span>Coupon Management</span>
+        <span>Rewards & Coupons</span>
       </button>
+
+      <div className="pt-3 mt-2 border-t border-slate-100">
+        <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+          Store Management
+        </div>
+        {([
+          { id: 'analytics', label: 'Analytics & Reports' },
+          { id: 'shop_profile', label: 'Shop Profile' },
+          { id: 'settings', label: 'Account Settings' },
+        ] as { id: MerchantSection; label: string }[]).map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => {
+              setSection(item.id);
+              setMobileNavOpen(false);
+            }}
+            className={`w-full flex items-center px-3 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${
+              section === item.id
+                ? 'bg-orange-50 text-orange-700 font-semibold'
+                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+            }`}
+          >
+            <span>{item.label}</span>
+          </button>
+        ))}
+      </div>
     </nav>
   );
 
