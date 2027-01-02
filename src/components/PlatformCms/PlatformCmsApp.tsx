@@ -120,16 +120,16 @@ export const PlatformCmsApp: React.FC = () => {
         policy: 'Coupon Policy',
       };
       return selectedCouponId
-        ? `Coupon Management / ${subLabels[couponSub]} / Detail`
-        : `Coupon Management / ${subLabels[couponSub]}`;
+        ? `Rewards & Coupons / ${subLabels[couponSub]} / Detail`
+        : `Rewards & Coupons / ${subLabels[couponSub]}`;
     }
     const labels: Record<CmsTab, string> = {
       dashboard: 'Dashboard',
       campaigns: 'Campaign Center',
       applications: 'Campaign Applications',
       merchants: 'Merchant Management',
-      analytics: 'Campaign Analytics',
-      coupons: 'Coupon Management',
+      analytics: 'Analytics & Reports',
+      coupons: 'Rewards & Coupons',
       admins: 'Admin Users & Permissions',
       settings: 'Settings',
     };
@@ -304,7 +304,7 @@ export const PlatformCmsApp: React.FC = () => {
         )}
       </button>
 
-      {/* 5. Campaign Analytics */}
+      {/* 5. Analytics & Reports */}
       <button
         type="button"
         onClick={() => navigate('analytics')}
@@ -319,10 +319,10 @@ export const PlatformCmsApp: React.FC = () => {
             activeTab === 'analytics' ? 'text-orange-600' : 'text-slate-400'
           }`}
         />
-        <span>Campaign Analytics</span>
+        <span>Analytics & Reports</span>
       </button>
 
-      {/* 6. Coupon Management (Collapsible) */}
+      {/* 6. Rewards & Coupons (Collapsible) */}
       <div>
         <button
           type="button"
@@ -339,7 +339,7 @@ export const PlatformCmsApp: React.FC = () => {
                 activeTab === 'coupons' ? 'text-orange-600' : 'text-slate-400'
               }`}
             />
-            <span className="truncate">Coupon Management</span>
+            <span className="truncate">Rewards & Coupons</span>
           </span>
           {couponsOpen ? (
             <ChevronDown className="w-3.5 h-3.5 shrink-0 text-slate-400" />
