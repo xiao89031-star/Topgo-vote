@@ -188,6 +188,8 @@ export interface PointsRedemptionCouponSummary {
 
 export interface PointsRedemptionConfig {
   rewardItemName: string;
+  rewardType?: 'Free' | 'Discount';
+  discountPercent?: number;
   requiredPoints: number;
   originalPrice?: number;
   availableQuantity: number;
