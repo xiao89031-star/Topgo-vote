@@ -95,8 +95,8 @@ export const PlatformCmsApp: React.FC = () => {
         completed: 'Completed Campaigns',
       };
       return selectedCampaignId
-        ? `Campaign Management / ${subLabels[campaignSub]} / Review Detail`
-        : `Campaign Management / ${subLabels[campaignSub]}`;
+        ? `Campaign Center / ${subLabels[campaignSub]} / Review Detail`
+        : `Campaign Center / ${subLabels[campaignSub]}`;
     }
     if (activeTab === 'applications') {
       const subLabels: Record<ApplicationSubView, string> = {
@@ -125,7 +125,7 @@ export const PlatformCmsApp: React.FC = () => {
     }
     const labels: Record<CmsTab, string> = {
       dashboard: 'Dashboard',
-      campaigns: 'Campaign Management',
+      campaigns: 'Campaign Center',
       applications: 'Campaign Applications',
       merchants: 'Merchant Management',
       analytics: 'Campaign Analytics',
@@ -156,7 +156,7 @@ export const PlatformCmsApp: React.FC = () => {
         <span>Dashboard</span>
       </button>
 
-      {/* 2. Campaign Management */}
+      {/* 2. Campaign Center */}
       <div>
         <button
           type="button"
@@ -173,7 +173,7 @@ export const PlatformCmsApp: React.FC = () => {
                 activeTab === 'campaigns' ? 'text-orange-600' : 'text-slate-400'
               }`}
             />
-            <span className="truncate">Campaign Management</span>
+            <span className="truncate">Campaign Center</span>
           </span>
           {campaignsOpen ? (
             <ChevronDown className="w-3.5 h-3.5 shrink-0 text-slate-400" />
