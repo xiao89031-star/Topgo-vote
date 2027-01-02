@@ -6,6 +6,7 @@
 import React, { useState } from 'react';
 import { GitMerge, RotateCcw, X, ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { TopGoProvider, useTopGo } from './context/TopGoContext';
+import { LoyaltyProvider, useLoyalty } from './context/LoyaltyContext';
 import { SystemMode } from './types/topgo';
 import { PlatformCmsApp } from './components/PlatformCms/PlatformCmsApp';
 import { MerchantConsoleApp } from './components/MerchantConsole/MerchantConsoleApp';
@@ -54,6 +55,7 @@ const TopGoShell: React.FC = () => {
     rewardSettings,
     resetDemoData,
   } = useTopGo();
+  const { resetLoyaltyData } = useLoyalty();
   const [showMap, setShowMap] = useState(false);
 
   const visibleCount = SYSTEM_OPTIONS.filter((s) => visibleSystems[s.id]).length;
@@ -261,6 +263,7 @@ const TopGoShell: React.FC = () => {
               <button
                 onClick={() => {
                   resetDemoData();
+                  resetLoyaltyData();
                   setShowMap(false);
                 }}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg"
@@ -327,7 +330,9 @@ const TopGoShell: React.FC = () => {
 export default function App() {
   return (
     <TopGoProvider>
-      <TopGoShell />
+      <LoyaltyProvider>
+        <TopGoShell />
+      </LoyaltyProvider>
     </TopGoProvider>
   );
 }

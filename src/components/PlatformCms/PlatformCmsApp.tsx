@@ -12,8 +12,10 @@ import {
   Menu,
   X,
   Ticket,
+  Award,
 } from 'lucide-react';
 import { useTopGo } from '../../context/TopGoContext';
+import { LoyaltyManagementView, LoyaltySubView } from './loyalty/LoyaltyManagementView';
 import { CmsDashboard } from './CmsDashboard';
 import { CampaignReview, CampaignSubView } from './CampaignReview';
 import { CampaignApplications, ApplicationSubView } from './CampaignApplications';
@@ -33,6 +35,7 @@ export type CmsTab =
   | 'merchants'
   | 'analytics'
   | 'coupons'
+  | 'loyalty'
   | 'admins'
   | 'settings';
 
@@ -42,12 +45,14 @@ export const PlatformCmsApp: React.FC = () => {
   const [campaignSub, setCampaignSub] = useState<CampaignSubView>('all');
   const [appSub, setAppSub] = useState<ApplicationSubView>('new');
   const [couponSub, setCouponSub] = useState<PlatformCouponSubView>('all');
+  const [loyaltySub, setLoyaltySub] = useState<LoyaltySubView>('dashboard');
   const [selectedCampaignId, setSelectedCampaignId] = useState<string | null>(null);
   const [selectedApplicationId, setSelectedApplicationId] = useState<string | null>(null);
   const [selectedCouponId, setSelectedCouponId] = useState<string | null>(null);
   const [campaignsOpen, setCampaignsOpen] = useState(true);
   const [appsOpen, setAppsOpen] = useState(true);
   const [couponsOpen, setCouponsOpen] = useState(true);
+  const [loyaltyOpen, setLoyaltyOpen] = useState(true);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const pendingCampaignsCount = campaigns.filter(
@@ -74,6 +79,9 @@ export const PlatformCmsApp: React.FC = () => {
       setCouponSub((sub as PlatformCouponSubView) || 'all');
       setSelectedCouponId(null);
       setCouponsOpen(true);
+    } else if (tab === 'loyalty') {
+      setLoyaltySub((sub as LoyaltySubView) || 'dashboard');
+      setLoyaltyOpen(true);
     }
     setMobileNavOpen(false);
   };
@@ -123,6 +131,17 @@ export const PlatformCmsApp: React.FC = () => {
         ? `Coupon Management / ${subLabels[couponSub]} / Detail`
         : `Coupon Management / ${subLabels[couponSub]}`;
     }
+    if (activeTab === 'loyalty') {
+      const subLabels: Record<LoyaltySubView, string> = {
+        dashboard: 'Loyalty Dashboard',
+        earn_settings: 'Earn Points Settings',
+        ledger: 'Points Ledger',
+        membership: 'Membership Management',
+        rewards: 'Rewards & Redemption',
+        vouchers: 'Loyalty Vouchers',
+      };
+      return `Loyalty Management / ${subLabels[loyaltySub]}`;
+    }
     const labels: Record<CmsTab, string> = {
       dashboard: 'Dashboard',
       campaigns: 'Campaign Management',
@@ -130,6 +149,7 @@ export const PlatformCmsApp: React.FC = () => {
       merchants: 'Merchant Management',
       analytics: 'Campaign Analytics',
       coupons: 'Coupon Management',
+      loyalty: 'Loyalty Management',
       admins: 'Admin Users & Permissions',
       settings: 'Settings',
     };
@@ -380,6 +400,68 @@ export const PlatformCmsApp: React.FC = () => {
         )}
       </div>
 
+      {/* 7. Loyalty Management (Collapsible) */}
+      <div>
+        <button
+          type="button"
+          onClick={() => setLoyaltyOpen((o) => !o)}
+          className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${
+            activeTab === 'loyalty'
+              ? 'text-orange-700 font-semibold bg-orange-50/50'
+              : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+          }`}
+        >
+          <span className="flex items-center gap-2.5 min-w-0">
+            <Award
+              className={`w-4 h-4 shrink-0 ${
+                activeTab === 'loyalty' ? 'text-orange-600' : 'text-slate-400'
+              }`}
+            />
+            <span className="truncate">Loyalty Management</span>
+          </span>
+          {loyaltyOpen ? (
+            <ChevronDown className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+          ) : (
+            <ChevronRight className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+          )}
+        </button>
+
+        {loyaltyOpen && (
+          <div className="mt-1 ml-6 pl-3 border-l border-slate-200 space-y-0.5">
+            {(
+              [
+                { id: 'dashboard', label: 'Loyalty Dashboard' },
+                { id: 'earn_settings', label: 'Earn Points Settings' },
+                { id: 'ledger', label: 'Points Ledger' },
+                { id: 'membership', label: 'Membership Management' },
+                { id: 'vouchers', label: 'Loyalty Vouchers' },
+              ] as { id: LoyaltySubView; label: string; count?: number }[]
+            ).map((sub) => {
+              const active = activeTab === 'loyalty' && loyaltySub === sub.id;
+              return (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => navigate('loyalty', sub.id)}
+                  className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs rounded-md transition-colors whitespace-nowrap ${
+                    active
+                      ? 'bg-orange-50 text-orange-700 font-semibold'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                  }`}
+                >
+                  <span className="truncate">{sub.label}</span>
+                  {typeof sub.count === 'number' && sub.count > 0 && (
+                    <span className="font-mono tabular-nums font-semibold text-orange-700">
+                      {sub.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
       {/* 8. Admin Users & Permissions */}
       <button
         type="button"
@@ -534,6 +616,9 @@ export const PlatformCmsApp: React.FC = () => {
               selectedCouponId={selectedCouponId}
               onSelectCoupon={setSelectedCouponId}
             />
+          )}
+          {activeTab === 'loyalty' && (
+            <LoyaltyManagementView subView={loyaltySub} onSubViewChange={setLoyaltySub} />
           )}
           {activeTab === 'admins' && <AdminUsersPermissions />}
           {activeTab === 'settings' && <CmsSettingsView />}

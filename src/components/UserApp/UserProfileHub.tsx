@@ -6,17 +6,21 @@ import {
   Gift,
   Users,
   Award,
+  Star,
 } from 'lucide-react';
 import { useTopGo } from '../../context/TopGoContext';
+import { useLoyalty } from '../../context/LoyaltyContext';
 
 interface UserProfileHubProps {
   onNavigate: (
-    screen: 'my_campaigns' | 'my_scores' | 'my_comments' | 'rewards' | 'invite'
+    screen: 'my_campaigns' | 'my_scores' | 'my_comments' | 'rewards' | 'invite' | 'loyalty'
   ) => void;
 }
 
 export const UserProfileHub: React.FC<UserProfileHubProps> = ({ onNavigate }) => {
   const { user, comments, coupons, claimableRewards, getCouponComputedStatus } = useTopGo();
+  const { loyaltyUsers } = useLoyalty();
+  const loyaltyProfile = loyaltyUsers.find((u) => u.userId === user.id) || loyaltyUsers[0];
   const myCommentsCount = comments.filter((c) => c.userId === user.id).length;
   const activeCouponsCount = coupons.filter(
     (c) => c.userId === user.id && getCouponComputedStatus(c) === 'active'
@@ -26,12 +30,18 @@ export const UserProfileHub: React.FC<UserProfileHubProps> = ({ onNavigate }) =>
   ).length;
 
   const rows: {
-    id: 'my_campaigns' | 'my_scores' | 'my_comments' | 'rewards' | 'invite';
+    id: 'my_campaigns' | 'my_scores' | 'my_comments' | 'rewards' | 'invite' | 'loyalty';
     title: string;
     subtitle: string;
     Icon: React.ComponentType<{ className?: string }>;
     highlight?: string;
   }[] = [
+    {
+      id: 'loyalty',
+      title: 'Loyalty & Platform Points',
+      subtitle: `${loyaltyProfile.platformPointsBalance.toLocaleString()} Platform Points · Check-in & Vouchers`,
+      Icon: Star,
+    },
     {
       id: 'rewards',
       title: 'My Coupons',

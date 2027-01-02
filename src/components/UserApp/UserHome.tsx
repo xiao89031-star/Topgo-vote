@@ -1,15 +1,19 @@
 import React, { useState } from 'react';
-import { Sparkles, Users, Trophy, ChevronRight, Clock, Gift } from 'lucide-react';
+import { Sparkles, Users, Trophy, ChevronRight, Clock, Gift, Star } from 'lucide-react';
 import { useTopGo } from '../../context/TopGoContext';
+import { useLoyalty } from '../../context/LoyaltyContext';
 import { MediaFallback } from '../shared/MediaFallback';
 
 interface UserHomeProps {
   onOpenCampaign: (campaignId: string) => void;
-  onNavigateScreen: (screen: 'earn' | 'invite' | 'rewards' | 'my_scores') => void;
+  onNavigateScreen: (screen: 'earn' | 'invite' | 'rewards' | 'my_scores' | 'loyalty') => void;
 }
 
 export const UserHome: React.FC<UserHomeProps> = ({ onOpenCampaign, onNavigateScreen }) => {
   const { campaigns, claimableRewards, user, scoreSettings, claimHourlyScore } = useTopGo();
+  const { loyaltyUsers, getCheckinStateForUser } = useLoyalty();
+  const loyaltyProfile = loyaltyUsers.find((u) => u.userId === user.id) || loyaltyUsers[0];
+  const checkinState = getCheckinStateForUser(loyaltyProfile.userId);
   const [category, setCategory] = useState<string>('All');
   const [claimToast, setClaimToast] = useState<string | null>(null);
   const unclaimedRewards = claimableRewards.filter((r) => r.userId === user.id && !r.claimed);
@@ -78,6 +82,35 @@ export const UserHome: React.FC<UserHomeProps> = ({ onOpenCampaign, onNavigateSc
           </button>
         </div>
       </div>
+
+      {/* Loyalty / Platform Points Entry (Independent from Vote Score) */}
+      <button
+        type="button"
+        onClick={() => onNavigateScreen('loyalty')}
+        className="w-full text-left bg-white border border-orange-200 hover:border-orange-300 rounded-2xl p-3.5 flex items-center justify-between gap-3 transition-colors"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
+            <Star className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-xs font-bold text-slate-900">
+              Platform Points ·{' '}
+              <span className="font-mono text-orange-600">
+                {loyaltyProfile.platformPointsBalance.toLocaleString()} pts
+              </span>
+            </div>
+            <div className="text-[11px] text-slate-500 truncate">
+              {checkinState.alreadyCheckedInToday
+                ? 'Daily Check-in done · Browse Loyalty Rewards'
+                : `Day ${checkinState.nextDay} Check-in ready (+${checkinState.nextPoints} pts)`}
+            </div>
+          </div>
+        </div>
+        <span className="px-2.5 py-1.5 bg-orange-600 text-white text-[11px] font-bold rounded-lg shrink-0">
+          Loyalty
+        </span>
+      </button>
 
       {/* Reward Won Notification Banner */}
       {unclaimedRewards.length > 0 && (

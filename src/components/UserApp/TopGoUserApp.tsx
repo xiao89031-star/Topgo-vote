@@ -26,6 +26,7 @@ import { UserMyComments } from './UserMyComments';
 import { UserMyRewards } from './UserMyRewards';
 import { UserCouponRedemption } from './UserCouponRedemption';
 import { UserProfileHub } from './UserProfileHub';
+import { UserLoyaltyView } from './loyalty/UserLoyaltyView';
 
 export type UserScreen =
   | 'home'
@@ -41,6 +42,7 @@ export type UserScreen =
   | 'my_comments'
   | 'rewards'
   | 'coupon_redemption'
+  | 'loyalty'
   | 'profile';
 
 export const TopGoUserApp: React.FC = () => {
@@ -108,6 +110,7 @@ export const TopGoUserApp: React.FC = () => {
     my_comments: 'My Comments',
     rewards: 'My Coupons',
     coupon_redemption: 'Coupon Details',
+    loyalty: 'Loyalty & Points',
     profile: 'Account',
   };
 
@@ -161,6 +164,12 @@ export const TopGoUserApp: React.FC = () => {
           cmsRule: `Platform CMS -> Reward Settings: Global validity locked at ${rewardSettings.globalCouponValidityDays} days. Merchants cannot override expiration.`,
           merchantRule:
             'Merchant Console -> Coupon Redemption: Staff verify the code/QR shown here and mark it redeemed, updating this screen immediately.',
+        };
+      case 'loyalty':
+        return {
+          title: 'Platform Points & Loyalty Hub',
+          cmsRule: 'Platform CMS -> Loyalty Management: Daily check-in (GMT+7 Cambodia), earning rules, membership tiers, and reward approvals sync live here.',
+          merchantRule: 'Merchant Console -> Loyalty Management: Merchants create rewards for approval and verify LY-* Loyalty Vouchers independently from TG-* campaign coupons.',
         };
       default:
         return {
@@ -274,6 +283,7 @@ export const TopGoUserApp: React.FC = () => {
               {screen === 'coupon_redemption' && (
                 <UserCouponRedemption couponId={selectedCouponId} />
               )}
+              {screen === 'loyalty' && <UserLoyaltyView />}
               {screen === 'profile' && <UserProfileHub onNavigate={(s) => setScreen(s)} />}
             </div>
 
@@ -403,6 +413,7 @@ export const TopGoUserApp: React.FC = () => {
                       ['my_comments', 'My Comments'],
                       ['rewards', 'My Coupons'],
                       ['coupon_redemption', 'Coupon Details'],
+                      ['loyalty', 'Loyalty & Points'],
                     ] as [UserScreen, string][]
                   ).map(([id, label]) => (
                     <button

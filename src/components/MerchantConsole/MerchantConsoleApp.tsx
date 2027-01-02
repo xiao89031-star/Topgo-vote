@@ -11,6 +11,7 @@ import {
   BarChart3,
   Settings,
   Gift,
+  Award,
 } from 'lucide-react';
 import { useTopGo } from '../../context/TopGoContext';
 import { Campaign } from '../../types/topgo';
@@ -24,11 +25,16 @@ import {
   MerchantCouponManagementView,
   MerchantCouponSubView,
 } from './MerchantCouponManagementView';
+import {
+  MerchantLoyaltyView,
+  MerchantLoyaltySubView,
+} from './loyalty/MerchantLoyaltyView';
 
 type MerchantSection =
   | 'campaigns'
   | 'create'
   | 'coupons'
+  | 'loyalty'
   | 'analytics'
   | 'shop_profile'
   | 'settings';
@@ -41,7 +47,9 @@ export const MerchantConsoleApp: React.FC = () => {
   const [campaignMenuOpen, setCampaignMenuOpen] = useState(true);
   const [storeMenuOpen, setStoreMenuOpen] = useState(true);
   const [rewardsMenuOpen, setRewardsMenuOpen] = useState(true);
+  const [loyaltyMenuOpen, setLoyaltyMenuOpen] = useState(true);
   const [couponSubView, setCouponSubView] = useState<MerchantCouponSubView>('verify');
+  const [loyaltySubView, setLoyaltySubView] = useState<MerchantLoyaltySubView>('dashboard');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const [selectedCampaignId, setSelectedCampaignId] = useState<string | null>(null);
@@ -127,6 +135,15 @@ export const MerchantConsoleApp: React.FC = () => {
   const activeBreadcrumb = () => {
     if (section === 'create') return editingCampaign ? 'Edit Campaign' : 'Create Campaign';
     if (section === 'coupons') return 'Verify & Redeem';
+    if (section === 'loyalty') {
+      const labels: Record<MerchantLoyaltySubView, string> = {
+        dashboard: 'Loyalty Dashboard',
+        rewards: 'My Loyalty Rewards',
+        vouchers: 'Loyalty Vouchers',
+        analytics: 'Loyalty Analytics',
+      };
+      return `Loyalty Management / ${labels[loyaltySubView]}`;
+    }
     if (section === 'analytics') return 'Campaign Analytics';
     if (section === 'shop_profile') return 'Shop Profile';
     if (section === 'settings') return 'Settings';
@@ -216,6 +233,45 @@ export const MerchantConsoleApp: React.FC = () => {
               className={`w-full text-left px-2.5 py-2 text-xs rounded-lg transition-colors ${
                 section === 'coupons' ? 'bg-orange-50 text-orange-700 font-semibold' : 'text-slate-600 hover:bg-slate-50'
               }`}>Verify &amp; Redeem</button>
+          </div>
+        )}
+      </div>
+      {/* Loyalty Management: Platform Points rewards & Loyalty Vouchers */}
+      <div>
+        <button type="button" onClick={() => setLoyaltyMenuOpen((v) => !v)} aria-expanded={loyaltyMenuOpen}
+          className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${
+            section === 'loyalty' ? 'text-orange-700 bg-orange-50/60 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+          }`}>
+          <span className="flex items-center gap-2.5"><Award className="w-4 h-4 shrink-0" /><span>Loyalty Management</span></span>
+          {loyaltyMenuOpen ? <ChevronDown className="w-3.5 h-3.5 text-slate-400" /> : <ChevronRight className="w-3.5 h-3.5 text-slate-400" />}
+        </button>
+        {loyaltyMenuOpen && (
+          <div className="mt-1 ml-4 pl-3 border-l border-slate-200 space-y-0.5">
+            {(
+              [
+                ['dashboard', 'Loyalty Dashboard'],
+                ['rewards', 'My Loyalty Rewards'],
+                ['vouchers', 'Loyalty Vouchers'],
+                ['analytics', 'Loyalty Analytics'],
+              ] as [MerchantLoyaltySubView, string][]
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => {
+                  setLoyaltySubView(id);
+                  setSection('loyalty');
+                  setMobileNavOpen(false);
+                }}
+                className={`w-full text-left px-2.5 py-2 text-xs rounded-lg transition-colors ${
+                  section === 'loyalty' && loyaltySubView === id
+                    ? 'bg-orange-50 text-orange-700 font-semibold'
+                    : 'text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
         )}
       </div>
@@ -352,6 +408,13 @@ export const MerchantConsoleApp: React.FC = () => {
               key={activeMerchant.id}
               subView={couponSubView}
               onSubViewChange={setCouponSubView}
+            />
+          )}
+
+          {section === 'loyalty' && (
+            <MerchantLoyaltyView
+              subView={loyaltySubView}
+              onSubViewChange={setLoyaltySubView}
             />
           )}
 
