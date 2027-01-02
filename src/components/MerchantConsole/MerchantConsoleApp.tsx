@@ -131,7 +131,7 @@ export const MerchantConsoleApp: React.FC = () => {
 
   const renderNav = () => (
     <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
-      {/* 1. Campaign Management (Collapsible) */}
+      {/* 1. Campaign Center (Collapsible) */}
       <div>
         <button
           onClick={() => setCampaignMenuOpen((prev) => !prev)}
@@ -147,7 +147,7 @@ export const MerchantConsoleApp: React.FC = () => {
                 section === 'campaigns' || section === 'create' ? 'text-orange-600' : 'text-slate-400'
               }`}
             />
-            <span>Campaign Management</span>
+            <span>Campaign Center</span>
           </span>
           {campaignMenuOpen ? (
             <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
@@ -182,7 +182,7 @@ export const MerchantConsoleApp: React.FC = () => {
         )}
       </div>
 
-      {/* 3. Coupon Management */}
+      {/* 3. Rewards & Coupons */}
       <button
         onClick={() => openCouponsSection('verify')}
         className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${
