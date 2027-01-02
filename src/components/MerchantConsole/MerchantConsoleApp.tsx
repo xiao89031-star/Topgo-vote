@@ -7,6 +7,10 @@ import {
   Menu,
   X,
   QrCode,
+  Store,
+  BarChart3,
+  Settings,
+  Gift,
 } from 'lucide-react';
 import { useTopGo } from '../../context/TopGoContext';
 import { Campaign } from '../../types/topgo';
@@ -35,6 +39,8 @@ export const MerchantConsoleApp: React.FC = () => {
   const [section, setSection] = useState<MerchantSection>('campaigns');
   const [campaignSubView, setCampaignSubView] = useState<MerchantCampaignSubView>('all');
   const [campaignMenuOpen, setCampaignMenuOpen] = useState(true);
+  const [storeMenuOpen, setStoreMenuOpen] = useState(true);
+  const [rewardsMenuOpen, setRewardsMenuOpen] = useState(true);
   const [couponSubView, setCouponSubView] = useState<MerchantCouponSubView>('verify');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
@@ -131,71 +137,88 @@ export const MerchantConsoleApp: React.FC = () => {
 
   const renderNav = () => (
     <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
-      {/* 1. Campaign Management (Collapsible) */}
+      {/* Campaign Center: existing campaign pages and analytics */}
       <div>
         <button
+          type="button"
           onClick={() => setCampaignMenuOpen((prev) => !prev)}
+          aria-expanded={campaignMenuOpen}
           className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${
-            section === 'campaigns' || section === 'create'
-              ? 'text-slate-900 bg-slate-50 font-semibold'
+            section === 'campaigns' || section === 'create' || section === 'analytics'
+              ? 'text-orange-700 bg-orange-50/60 font-semibold'
               : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
           }`}
         >
           <span className="flex items-center gap-2.5">
-            <Megaphone
-              className={`w-4 h-4 shrink-0 ${
-                section === 'campaigns' || section === 'create' ? 'text-orange-600' : 'text-slate-400'
-              }`}
-            />
-            <span>Campaign Management</span>
+            <Megaphone className="w-4 h-4 shrink-0" />
+            <span>Campaign Center</span>
           </span>
-          {campaignMenuOpen ? (
-            <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-          ) : (
-            <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-          )}
+          {campaignMenuOpen ? <ChevronDown className="w-3.5 h-3.5 text-slate-400" /> : <ChevronRight className="w-3.5 h-3.5 text-slate-400" />}
         </button>
-
         {campaignMenuOpen && (
           <div className="mt-1 ml-4 pl-3 border-l border-slate-200 space-y-0.5">
             {campaignSubItems.map((sub) => (
-              <button
-                key={sub.id}
-                onClick={sub.onClick}
+              <button key={sub.id} type="button" onClick={sub.onClick}
                 className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
-                  sub.isActive
-                    ? 'bg-orange-50 text-orange-700 font-semibold'
-                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                }`}
-              >
+                  sub.isActive ? 'bg-orange-50 text-orange-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                }`}>
                 <span className="truncate">{sub.label}</span>
-                {sub.locked ? (
-                  <Lock className="w-3 h-3 text-slate-400 shrink-0" />
-                ) : sub.badge !== undefined ? (
-                  <span className="px-1.5 py-0.5 text-[10px] font-mono font-semibold bg-orange-100 text-orange-700 rounded-full">
-                    {sub.badge}
-                  </span>
+                {sub.locked ? <Lock className="w-3 h-3 text-slate-400 shrink-0" /> : sub.badge !== undefined ? (
+                  <span className="px-1.5 py-0.5 text-[10px] font-mono font-semibold bg-orange-100 text-orange-700 rounded-full">{sub.badge}</span>
                 ) : null}
               </button>
             ))}
+            <button type="button" onClick={() => { setSection('analytics'); setMobileNavOpen(false); }}
+              className={`w-full flex items-center gap-2 px-2.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+                section === 'analytics' ? 'bg-orange-50 text-orange-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+              }`}>
+              <BarChart3 className="w-3.5 h-3.5" /> Campaign Analytics
+            </button>
           </div>
         )}
       </div>
 
-      {/* 3. Coupon Management */}
-      <button
-        onClick={() => openCouponsSection('verify')}
-        className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${
-          section === 'coupons'
-            ? 'bg-orange-50 text-orange-700 font-semibold'
-            : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-        }`}
-      >
-        <QrCode
-          className={`w-4 h-4 shrink-0 ${section === 'coupons' ? 'text-orange-600' : 'text-slate-400'}`}
-        />
-        <span>Coupon Management</span>
-      </button>
+      {/* Store Management: existing shop profile and account settings */}
+      <div>
+        <button type="button" onClick={() => setStoreMenuOpen((v) => !v)} aria-expanded={storeMenuOpen}
+          className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${
+            section === 'shop_profile' || section === 'settings' ? 'text-orange-700 bg-orange-50/60 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+          }`}>
+          <span className="flex items-center gap-2.5"><Store className="w-4 h-4 shrink-0" /><span>Store Management</span></span>
+          {storeMenuOpen ? <ChevronDown className="w-3.5 h-3.5 text-slate-400" /> : <ChevronRight className="w-3.5 h-3.5 text-slate-400" />}
+        </button>
+        {storeMenuOpen && (
+          <div className="mt-1 ml-4 pl-3 border-l border-slate-200 space-y-0.5">
+            <button type="button" onClick={() => { setSection('shop_profile'); setMobileNavOpen(false); }}
+              className={`w-full text-left px-2.5 py-2 text-xs rounded-lg transition-colors ${
+                section === 'shop_profile' ? 'bg-orange-50 text-orange-700 font-semibold' : 'text-slate-600 hover:bg-slate-50'
+              }`}>Shop Profile</button>
+            <button type="button" onClick={() => { setSection('settings'); setMobileNavOpen(false); }}
+              className={`w-full text-left px-2.5 py-2 text-xs rounded-lg transition-colors ${
+                section === 'settings' ? 'bg-orange-50 text-orange-700 font-semibold' : 'text-slate-600 hover:bg-slate-50'
+              }`}>Account Settings</button>
+          </div>
+        )}
+      </div>
+
+      {/* Rewards & Coupons: preserve existing coupon verification workflow */}
+      <div>
+        <button type="button" onClick={() => setRewardsMenuOpen((v) => !v)} aria-expanded={rewardsMenuOpen}
+          className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${
+            section === 'coupons' ? 'text-orange-700 bg-orange-50/60 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+          }`}>
+          <span className="flex items-center gap-2.5"><Gift className="w-4 h-4 shrink-0" /><span>Rewards &amp; Coupons</span></span>
+          {rewardsMenuOpen ? <ChevronDown className="w-3.5 h-3.5 text-slate-400" /> : <ChevronRight className="w-3.5 h-3.5 text-slate-400" />}
+        </button>
+        {rewardsMenuOpen && (
+          <div className="mt-1 ml-4 pl-3 border-l border-slate-200 space-y-0.5">
+            <button type="button" onClick={() => openCouponsSection('verify')}
+              className={`w-full text-left px-2.5 py-2 text-xs rounded-lg transition-colors ${
+                section === 'coupons' ? 'bg-orange-50 text-orange-700 font-semibold' : 'text-slate-600 hover:bg-slate-50'
+              }`}>Verify &amp; Redeem</button>
+          </div>
+        )}
+      </div>
     </nav>
   );
 
