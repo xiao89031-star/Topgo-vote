@@ -12,6 +12,7 @@ import {
   Menu,
   X,
   Ticket,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useTopGo } from '../../context/TopGoContext';
 import { CmsDashboard } from './CmsDashboard';
@@ -25,6 +26,7 @@ import {
 } from './CouponManagementView';
 import { AdminUsersPermissions } from './AdminUsersPermissions';
 import { CmsSettingsView } from './CmsSettingsView';
+import { ScoreSettingsView } from './ScoreSettingsView';
 
 export type CmsTab =
   | 'dashboard'
@@ -33,6 +35,7 @@ export type CmsTab =
   | 'merchants'
   | 'analytics'
   | 'coupons'
+  | 'score_settings'
   | 'admins'
   | 'settings';
 
@@ -130,6 +133,7 @@ export const PlatformCmsApp: React.FC = () => {
       merchants: 'Merchant Management',
       analytics: 'Analytics & Reports',
       coupons: 'Rewards & Coupons',
+      score_settings: 'Vote & Scoring / Score Settings',
       admins: 'Admin Users & Permissions',
       settings: 'Settings',
     };
@@ -280,6 +284,20 @@ export const PlatformCmsApp: React.FC = () => {
           </div>
         )}
       </div>
+
+      <div className="px-3 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Vote & Scoring</div>
+      <button
+        type="button"
+        onClick={() => navigate('score_settings')}
+        className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${
+          activeTab === 'score_settings'
+            ? 'bg-orange-50 text-orange-700 font-semibold'
+            : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+        }`}
+      >
+        <SlidersHorizontal className={`w-4 h-4 shrink-0 ${activeTab === 'score_settings' ? 'text-orange-600' : 'text-slate-400'}`} />
+        <span>Score Settings</span>
+      </button>
 
       <div className="px-3 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Marketplace</div>
 
@@ -532,6 +550,7 @@ export const PlatformCmsApp: React.FC = () => {
           )}
           {activeTab === 'merchants' && <MerchantManagement />}
           {activeTab === 'analytics' && <ReportsAnalytics />}
+          {activeTab === 'score_settings' && <ScoreSettingsView />}
           {activeTab === 'coupons' && (
             <CouponManagementView
               subView={couponSub}
