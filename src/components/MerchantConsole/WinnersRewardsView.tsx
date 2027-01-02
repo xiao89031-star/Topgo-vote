@@ -359,7 +359,7 @@ export const WinnersRewardsView: React.FC<WinnersRewardsViewProps> = ({ initialC
                         <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                           <th className="py-3 pl-5 pr-3 whitespace-nowrap">Rank</th>
                           <th className="py-3 px-3 whitespace-nowrap">User</th>
-                          <th className="py-3 px-3 text-right whitespace-nowrap">Score</th>
+                          <th className="py-3 px-3 text-right whitespace-nowrap">Point</th>
                           <th className="py-3 pl-3 pr-5 text-right whitespace-nowrap">Reward Type</th>
                         </tr>
                       </thead>
@@ -541,7 +541,7 @@ export const WinnersRewardsView: React.FC<WinnersRewardsViewProps> = ({ initialC
                             <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                               <th className="py-2.5 pl-4 pr-2 whitespace-nowrap">Rank</th>
                               <th className="py-2.5 px-2 whitespace-nowrap">Winner</th>
-                              <th className="py-2.5 pl-2 pr-4 text-right whitespace-nowrap">Score</th>
+                              <th className="py-2.5 pl-2 pr-4 text-right whitespace-nowrap">Point</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100 text-sm">
@@ -591,7 +591,7 @@ export const WinnersRewardsView: React.FC<WinnersRewardsViewProps> = ({ initialC
                             <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                               <th className="py-2.5 pl-4 pr-2 whitespace-nowrap">Rank</th>
                               <th className="py-2.5 px-2 whitespace-nowrap">Participant</th>
-                              <th className="py-2.5 pl-2 pr-4 text-right whitespace-nowrap">Score</th>
+                              <th className="py-2.5 pl-2 pr-4 text-right whitespace-nowrap">Point</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100 text-sm">

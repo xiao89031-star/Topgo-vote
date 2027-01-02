@@ -13,9 +13,11 @@ import {
   Clock,
   ChevronRight,
   Award,
+  Gift,
+  Trophy,
 } from 'lucide-react';
 import { useTopGo, CouponVerificationResult } from '../../context/TopGoContext';
-import { Coupon, CouponStatus } from '../../types/topgo';
+import { CampaignActivityType, Coupon, CouponStatus } from '../../types/topgo';
 import { MediaFallback } from '../shared/MediaFallback';
 
 export type MerchantCouponSubView = 'verify' | 'redeemed' | 'history';
@@ -160,7 +162,7 @@ export const MerchantCouponManagementView: React.FC<MerchantCouponManagementView
     },
     redeemed: {
       title: 'Redeemed Coupons',
-      desc: `Audit log of completed coupon redemptions for ${activeMerchant.name}.`,
+      desc: `Completed coupon redemptions for ${activeMerchant.name}.`,
     },
     history: {
       title: 'Coupon History',
@@ -514,6 +516,10 @@ export const MerchantCouponManagementView: React.FC<MerchantCouponManagementView
         const expiry = getCouponEffectiveExpiry(detailCoupon);
         const isValid = computed === 'active';
         const isRedeemed = computed === 'redeemed';
+        const matchedCampaign = campaigns.find((c) => c.id === detailCoupon.campaignId);
+        const detailActivityType: CampaignActivityType =
+          matchedCampaign?.activityType === 'points_redemption' ? 'points_redemption' : 'rank';
+        const isPointsDetail = detailActivityType === 'points_redemption';
 
         return (
           <div
@@ -531,13 +537,26 @@ export const MerchantCouponManagementView: React.FC<MerchantCouponManagementView
                     <h3 className="text-lg font-mono font-extrabold tracking-wide text-slate-900">
                       {detailCoupon.code}
                     </h3>
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold rounded-md border whitespace-nowrap ${
+                        isPointsDetail
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : 'bg-orange-50 text-orange-700 border-orange-200'
+                      }`}
+                    >
+                      {isPointsDetail ? (
+                        <Gift className="w-3 h-3 shrink-0" />
+                      ) : (
+                        <Trophy className="w-3 h-3 shrink-0" />
+                      )}
+                      <span>{isPointsDetail ? 'Points Redemption Campaign' : 'Rank Campaign'}</span>
+                    </span>
                     <span className={`px-2.5 py-0.5 text-[11px] font-bold rounded-full border ${badge.className}`}>
                       {badge.label}
                     </span>
                   </div>
-                  <div className="text-xs text-slate-500 mt-0.5">
-                    {detailCoupon.userName}
-                    {detailCoupon.customerHandle ? ` · ${detailCoupon.customerHandle}` : ''}
+                  <div className="text-xs text-slate-500 mt-1">
+                    {detailCoupon.prizeTitle}
                   </div>
                 </div>
                 <button
@@ -651,11 +670,29 @@ export const MerchantCouponManagementView: React.FC<MerchantCouponManagementView
                       </div>
                     </div>
                     <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
-                      <span className="text-slate-500">Reward Type</span>
-                      <span className="font-semibold text-slate-900">
-                        {formatRewardSource(detailCoupon)}
+                      <span className="text-slate-500">Activity Type</span>
+                      <span
+                        className={`font-semibold ${
+                          isPointsDetail ? 'text-emerald-700' : 'text-orange-700'
+                        }`}
+                      >
+                        {isPointsDetail ? 'Points Redemption Campaign' : 'Rank Campaign'}
                       </span>
                     </div>
+                    <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                      <span className="text-slate-500">Reward Type</span>
+                      <span className="font-semibold text-slate-900">
+                        {isPointsDetail ? 'Points Redemption' : formatRewardSource(detailCoupon)}
+                      </span>
+                    </div>
+                    {isPointsDetail && matchedCampaign?.pointsRedemption?.requiredPoints !== undefined && (
+                      <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                        <span className="text-slate-500">Required Points</span>
+                        <span className="font-mono font-semibold text-emerald-700">
+                          {matchedCampaign.pointsRedemption.requiredPoints.toLocaleString()} pts
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -714,25 +751,23 @@ export const MerchantCouponManagementView: React.FC<MerchantCouponManagementView
                         {expiry.toLocaleDateString('en-US')}
                       </span>
                     </div>
-                    <div className="px-3.5 py-2.5 flex items-start justify-between gap-2">
-                      <span className="text-slate-500">Redemption Date</span>
-                      <span className="font-mono text-slate-800 text-right">
-                        {detailCoupon.redeemedAt ? (
-                          <>
-                            <div>{new Date(detailCoupon.redeemedAt).toLocaleDateString('en-US')}</div>
-                            <div className="text-[11px] text-slate-500">
-                              {new Date(detailCoupon.redeemedAt).toLocaleTimeString('en-US')}
-                            </div>
-                          </>
-                        ) : (
-                          '—'
-                        )}
-                      </span>
-                    </div>
-                    <div className="px-3.5 py-2.5 flex items-center justify-between gap-2">
-                      <span className="text-slate-500">Redeemed By</span>
-                      <span className="text-slate-800 text-right">{detailCoupon.redeemedBy || '—'}</span>
-                    </div>
+                    {detailCoupon.redeemedAt && (
+                      <div className="px-3.5 py-2.5 flex items-start justify-between gap-2">
+                        <span className="text-slate-500">Redemption Date</span>
+                        <span className="font-mono text-slate-800 text-right">
+                          <div>{new Date(detailCoupon.redeemedAt).toLocaleDateString('en-US')}</div>
+                          <div className="text-[11px] text-slate-500">
+                            {new Date(detailCoupon.redeemedAt).toLocaleTimeString('en-US')}
+                          </div>
+                        </span>
+                      </div>
+                    )}
+                    {detailCoupon.redeemedBy && (
+                      <div className="px-3.5 py-2.5 flex items-center justify-between gap-2">
+                        <span className="text-slate-500">Redeemed By</span>
+                        <span className="text-slate-800 text-right">{detailCoupon.redeemedBy}</span>
+                      </div>
+                    )}
                     {detailCoupon.status === 'revoked' && detailCoupon.revokedBy && (
                       <div className="px-3.5 py-2.5 flex items-center justify-between gap-2">
                         <span className="text-slate-500">Revoked By</span>

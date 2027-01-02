@@ -17,6 +17,7 @@ import {
   AdminRole,
   AdminUser,
   Campaign,
+  CampaignActivityType,
   CampaignApplication,
   CampaignComment,
   ClaimableReward,
@@ -33,11 +34,13 @@ import {
 
 interface NewCampaignPayload {
   merchantId: string;
+  activityType?: CampaignActivityType;
   shopDetails: Campaign['shopDetails'];
   campaignItem: Campaign['campaignItem'];
   rankRewardsEnabled?: boolean;
   rankRewards: Campaign['rankRewards'];
   randomDraw: Campaign['randomDraw'];
+  pointsRedemption?: Campaign['pointsRedemption'];
   asDraft?: boolean;
   editingCampaignId?: string;
 }
@@ -730,14 +733,26 @@ export const TopGoProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           c.id === payload.editingCampaignId && c.merchantId === merchant.id
             ? {
                 ...c,
+                activityType: payload.activityType || c.activityType || 'rank',
                 status: nextStatus,
                 submittedAt: nowIso,
                 reviewNote: payload.asDraft ? c.reviewNote : undefined,
                 shopDetails: payload.shopDetails,
                 campaignItem: payload.campaignItem,
-                rankRewardsEnabled: payload.rankRewardsEnabled ?? true,
-                rankRewards: payload.rankRewards,
-                randomDraw: { ...payload.randomDraw, drawExecuted: false },
+                rankRewardsEnabled:
+                  payload.activityType === 'points_redemption'
+                    ? false
+                    : payload.rankRewardsEnabled ?? true,
+                rankRewards:
+                  payload.activityType === 'points_redemption' ? [] : payload.rankRewards,
+                randomDraw:
+                  payload.activityType === 'points_redemption'
+                    ? { ...payload.randomDraw, enabled: false, drawExecuted: false }
+                    : { ...payload.randomDraw, drawExecuted: false },
+                pointsRedemption:
+                  payload.activityType === 'points_redemption'
+                    ? payload.pointsRedemption
+                    : undefined,
               }
             : c
         )
@@ -750,18 +765,26 @@ export const TopGoProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       };
     }
 
+    const resolvedType: CampaignActivityType = payload.activityType || 'rank';
     const newCampaign: Campaign = {
       id: `c_${Date.now()}`,
       merchantId: merchant.id,
       merchantName: merchant.name,
       category: merchant.category,
+      activityType: resolvedType,
       status: nextStatus, // Always requires Platform Admin approval before going live
       submittedAt: nowIso,
       shopDetails: payload.shopDetails,
       campaignItem: payload.campaignItem,
-      rankRewardsEnabled: payload.rankRewardsEnabled ?? true,
-      rankRewards: payload.rankRewards,
-      randomDraw: { ...payload.randomDraw, drawExecuted: false },
+      rankRewardsEnabled:
+        resolvedType === 'points_redemption' ? false : payload.rankRewardsEnabled ?? true,
+      rankRewards: resolvedType === 'points_redemption' ? [] : payload.rankRewards,
+      randomDraw:
+        resolvedType === 'points_redemption'
+          ? { ...payload.randomDraw, enabled: false, drawExecuted: false }
+          : { ...payload.randomDraw, drawExecuted: false },
+      pointsRedemption:
+        resolvedType === 'points_redemption' ? payload.pointsRedemption : undefined,
       totalParticipants: 0,
       drawEntrantIds: [],
     };
@@ -796,6 +819,14 @@ export const TopGoProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         drawExecuted: false,
         drawResults: undefined,
       },
+      pointsRedemption: source.pointsRedemption
+        ? {
+            ...source.pointsRedemption,
+            totalRedeemed: 0,
+            couponSummary: { issued: 0, available: 0, redeemed: 0, expired: 0, revoked: 0 },
+            redemptionRecords: [],
+          }
+        : undefined,
       totalParticipants: 0,
       drawEntrantIds: [],
     };

@@ -13,9 +13,11 @@ import {
   Radio,
   Users,
   TrendingUp,
+  Trophy,
+  Gift,
 } from 'lucide-react';
 import { useTopGo } from '../../context/TopGoContext';
-import { Campaign, CampaignStatus } from '../../types/topgo';
+import { Campaign, CampaignActivityType, CampaignStatus } from '../../types/topgo';
 import { StatusLabel } from '../shared/StatusLabel';
 import { CampaignPeriodText } from '../shared/CampaignPeriodText';
 import {
@@ -69,6 +71,7 @@ export const MerchantCampaigns: React.FC<MerchantCampaignsProps> = ({
   const todayStr = toIsoDate(new Date());
 
   const [search, setSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState<'all' | CampaignActivityType>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'disabled' | CampaignStatus>('all');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
@@ -222,6 +225,11 @@ export const MerchantCampaigns: React.FC<MerchantCampaignsProps> = ({
         return false;
       }
 
+      // Activity type filter
+      const cType: CampaignActivityType =
+        c.activityType === 'points_redemption' ? 'points_redemption' : 'rank';
+      if (typeFilter !== 'all' && cType !== typeFilter) return false;
+
       // Status dropdown filter
       if (statusFilter === 'disabled') {
         if (c.isEnabled !== false) return false;
@@ -246,7 +254,7 @@ export const MerchantCampaigns: React.FC<MerchantCampaignsProps> = ({
 
       return true;
     });
-  }, [myCampaigns, subView, statusFilter, search, dateFrom, dateTo, todayStr]);
+  }, [myCampaigns, subView, typeFilter, statusFilter, search, dateFrom, dateTo, todayStr]);
 
   const showToast = (ok: boolean, text: string) => {
     setToast({ ok, text });
@@ -540,7 +548,7 @@ export const MerchantCampaigns: React.FC<MerchantCampaignsProps> = ({
 
         {/* Filters */}
         <div className="p-4 border-b border-slate-100 grid grid-cols-1 md:grid-cols-12 gap-3">
-          <div className="md:col-span-5 relative">
+          <div className="md:col-span-4 relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
@@ -550,7 +558,19 @@ export const MerchantCampaigns: React.FC<MerchantCampaignsProps> = ({
               className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500/25 focus:border-orange-500"
             />
           </div>
-          <div className="md:col-span-3">
+          <div className="md:col-span-2">
+            <select
+              aria-label="Filter by activity type"
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value as 'all' | CampaignActivityType)}
+              className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500/25"
+            >
+              <option value="all">All Activity Types</option>
+              <option value="rank">Rank</option>
+              <option value="points_redemption">Points Redemption</option>
+            </select>
+          </div>
+          <div className="md:col-span-2">
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as 'all' | 'published' | 'disabled' | CampaignStatus)}
@@ -593,10 +613,11 @@ export const MerchantCampaigns: React.FC<MerchantCampaignsProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500">
-                <th className="py-3 px-4">Campaign Name</th>
+              <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 whitespace-nowrap">
+                <th className="py-3 px-4">Campaign</th>
+                <th className="py-3 px-4">Type</th>
                 <th className="py-3 px-4">Campaign Period</th>
-                <th className="py-3 px-4 text-right">Total Participants</th>
+                <th className="py-3 px-4 text-right">Participation</th>
                 <th className="py-3 px-4">Status</th>
                 <th className="py-3 px-4">Created Date</th>
                 <th className="py-3 px-4 text-right">Actions</th>
@@ -605,7 +626,7 @@ export const MerchantCampaigns: React.FC<MerchantCampaignsProps> = ({
             <tbody className="divide-y divide-slate-100">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-sm text-slate-500">
+                  <td colSpan={7} className="py-12 text-center text-sm text-slate-500">
                     No campaigns match your current filters.
                   </td>
                 </tr>
@@ -618,6 +639,9 @@ export const MerchantCampaigns: React.FC<MerchantCampaignsProps> = ({
                   const canToggle = c.status === 'live' || c.status === 'upcoming';
                   const isCampaignEnabled = c.isEnabled !== false;
 
+                  const isPointsCampaign = c.activityType === 'points_redemption';
+                  const pr = c.pointsRedemption;
+
                   return (
                     <tr
                       key={c.id}
@@ -628,7 +652,7 @@ export const MerchantCampaigns: React.FC<MerchantCampaignsProps> = ({
                       }`}
                     >
                       <td className="py-3 px-4">
-                        <div className="flex items-center gap-3 min-w-[200px]">
+                        <div className="flex items-center gap-3 min-w-[220px]">
                           <img
                             src={c.campaignItem.imageUrl}
                             alt={c.campaignItem.title}
@@ -644,10 +668,25 @@ export const MerchantCampaigns: React.FC<MerchantCampaignsProps> = ({
                               {c.campaignItem.title}
                             </button>
                             <div className="text-[11px] font-mono text-slate-500 mt-0.5">
-                              {formatCurrency(c.campaignItem.retailValue)}
+                              {isPointsCampaign && pr
+                                ? `${formatCurrency(pr.originalPrice ?? c.campaignItem.retailValue)} · ${pr.requiredPoints.toLocaleString()} pts`
+                                : formatCurrency(c.campaignItem.retailValue)}
                             </div>
                           </div>
                         </div>
+                      </td>
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        {isPointsCampaign ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-md border bg-emerald-50 text-emerald-700 border-emerald-200 whitespace-nowrap">
+                            <Gift className="w-3.5 h-3.5 shrink-0" />
+                            <span>Points Redemption</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-md border bg-orange-50 text-orange-700 border-orange-200 whitespace-nowrap">
+                            <Trophy className="w-3.5 h-3.5 shrink-0" />
+                            <span>Rank</span>
+                          </span>
+                        )}
                       </td>
                       <td className="py-3 px-4 text-xs whitespace-nowrap">
                         <CampaignPeriodText
@@ -657,8 +696,19 @@ export const MerchantCampaigns: React.FC<MerchantCampaignsProps> = ({
                           endClassName="text-slate-400"
                         />
                       </td>
-                      <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-slate-900">
-                        {c.totalParticipants.toLocaleString()}
+                      <td className="py-3 px-4 text-right font-mono tabular-nums whitespace-nowrap">
+                        {isPointsCampaign && pr ? (
+                          <div>
+                            <div className="font-semibold text-slate-900">
+                              {pr.totalRedeemed.toLocaleString()} / {pr.availableQuantity.toLocaleString()}
+                            </div>
+                            <div className="text-[10px] font-sans text-slate-500">redeemed</div>
+                          </div>
+                        ) : (
+                          <span className="font-semibold text-slate-900">
+                            {c.totalParticipants.toLocaleString()}
+                          </span>
+                        )}
                       </td>
                       <td className="py-3 px-4">
                         <div className="flex flex-col items-start gap-0.5">

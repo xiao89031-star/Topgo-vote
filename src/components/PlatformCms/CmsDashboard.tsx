@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowRight,
+  Calendar,
   Clock,
   Store,
   Users,
@@ -12,10 +13,48 @@ import { useTopGo } from '../../context/TopGoContext';
 import { Campaign, CampaignStatus } from '../../types/topgo';
 import { StatusLabel } from '../shared/StatusLabel';
 
+type DashboardRangeKey = '7d' | '14d' | '30d' | 'all' | 'custom';
+
 interface CmsDashboardProps {
   onOpenCampaign: (campaignId: string, subView?: 'all' | 'pending_review' | 'published' | 'completed') => void;
   onNavigateTab: (tab: string, sub?: string) => void;
 }
+
+const toDateKey = (d: Date): string => {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+const parseDateKey = (key: string): Date => {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, (m || 1) - 1, d || 1);
+};
+
+const formatAxisLabel = (d: Date): string =>
+  d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+const buildChartDates = (start: Date, end: Date, maxPoints = 31): Date[] => {
+  const diffDays = Math.max(
+    0,
+    Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24))
+  );
+  const totalDays = diffDays + 1;
+  if (totalDays <= maxPoints) {
+    return Array.from({ length: totalDays }, (_, i) => {
+      const d = new Date(start);
+      d.setDate(start.getDate() + i);
+      return d;
+    });
+  }
+  return Array.from({ length: maxPoints }, (_, i) => {
+    const offset = Math.round((i / (maxPoints - 1)) * diffDays);
+    const d = new Date(start);
+    d.setDate(start.getDate() + offset);
+    return d;
+  });
+};
 
 const getEffectiveStatus = (camp: Campaign): CampaignStatus => {
   if (
@@ -39,26 +78,137 @@ const formatDateShort = (iso: string) => {
   return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 };
 
+const RANGE_OPTIONS: { id: DashboardRangeKey; label: string }[] = [
+  { id: '7d', label: '7D' },
+  { id: '14d', label: '14D' },
+  { id: '30d', label: '30D' },
+  { id: 'all', label: 'All' },
+  { id: 'custom', label: 'Custom' },
+];
+
 export const CmsDashboard: React.FC<CmsDashboardProps> = ({
   onOpenCampaign,
   onNavigateTab,
 }) => {
   const { campaigns, merchants, applications } = useTopGo();
+  const [dateRange, setDateRange] = useState<DashboardRangeKey>('all');
+  const [customFrom, setCustomFrom] = useState('');
+  const [customTo, setCustomTo] = useState('');
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
+  const handleRangeChange = (next: DashboardRangeKey) => {
+    setDateRange(next);
+    setHoveredIdx(null);
+  };
+
+  const dateBounds = useMemo(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    if (dateRange === '7d' || dateRange === '14d' || dateRange === '30d') {
+      const days = dateRange === '7d' ? 7 : dateRange === '14d' ? 14 : 30;
+      const start = new Date(today);
+      start.setDate(today.getDate() - (days - 1));
+      return {
+        startKey: toDateKey(start),
+        endKey: toDateKey(today),
+        chartDates: buildChartDates(start, today),
+        label: `${formatAxisLabel(start)} – ${formatAxisLabel(today)}, ${today.getFullYear()}`,
+        isFiltered: true,
+      };
+    }
+
+    if (dateRange === 'custom' && (customFrom || customTo)) {
+      let fromKey = customFrom;
+      let toKey = customTo;
+      if (fromKey && toKey && fromKey > toKey) {
+        [fromKey, toKey] = [toKey, fromKey];
+      }
+      const startDate = fromKey
+        ? parseDateKey(fromKey)
+        : (() => {
+            const d = parseDateKey(toKey);
+            d.setDate(d.getDate() - 13);
+            return d;
+          })();
+      const endDate = toKey
+        ? parseDateKey(toKey)
+        : startDate > today
+          ? new Date(startDate)
+          : new Date(today);
+
+      const label =
+        fromKey && toKey
+          ? fromKey === toKey
+            ? `${formatAxisLabel(startDate)}, ${startDate.getFullYear()}`
+            : `${formatAxisLabel(startDate)} – ${formatAxisLabel(endDate)}, ${endDate.getFullYear()}`
+          : fromKey
+            ? `From ${formatAxisLabel(startDate)}, ${startDate.getFullYear()}`
+            : `Until ${formatAxisLabel(endDate)}, ${endDate.getFullYear()}`;
+
+      return {
+        startKey: fromKey || null,
+        endKey: toKey || null,
+        chartDates: buildChartDates(startDate, endDate),
+        label,
+        isFiltered: true,
+      };
+    }
+
+    const defaultStart = new Date(today);
+    defaultStart.setDate(today.getDate() - 13);
+    return {
+      startKey: null as string | null,
+      endKey: null as string | null,
+      chartDates: buildChartDates(defaultStart, today),
+      label: dateRange === 'custom' ? 'All time (select dates)' : 'All time',
+      isFiltered: false,
+    };
+  }, [dateRange, customFrom, customTo]);
+
+  const filteredCampaigns = useMemo(() => {
+    if (!dateBounds.startKey && !dateBounds.endKey) return campaigns;
+    return campaigns.filter((c) => {
+      const campStart = c.campaignItem.startDate.slice(0, 10);
+      const campEnd = c.campaignItem.endDate.slice(0, 10);
+      const subDate = c.submittedAt.slice(0, 10);
+      const activeOverlaps =
+        (!dateBounds.startKey || campEnd >= dateBounds.startKey) &&
+        (!dateBounds.endKey || campStart <= dateBounds.endKey);
+      const submittedInRange =
+        (!dateBounds.startKey || subDate >= dateBounds.startKey) &&
+        (!dateBounds.endKey || subDate <= dateBounds.endKey);
+      return activeOverlaps || submittedInRange;
+    });
+  }, [campaigns, dateBounds]);
+
+  const filteredApplications = useMemo(() => {
+    if (!dateBounds.startKey && !dateBounds.endKey) return applications;
+    return applications.filter((a) => {
+      const subDate = a.submittedAt.slice(0, 10);
+      return (
+        (!dateBounds.startKey || subDate >= dateBounds.startKey) &&
+        (!dateBounds.endKey || subDate <= dateBounds.endKey)
+      );
+    });
+  }, [applications, dateBounds]);
+
   const metrics = useMemo(() => {
-    const totalCampaigns = campaigns.length;
-    const pendingApproval = campaigns.filter((c) => {
+    const totalCampaigns = filteredCampaigns.length;
+    const pendingApproval = filteredCampaigns.filter((c) => {
       const st = getEffectiveStatus(c);
       return st === 'pending_review' || st === 'revision_requested';
     }).length;
-    const publishedCampaigns = campaigns.filter((c) => {
+    const publishedCampaigns = filteredCampaigns.filter((c) => {
       const st = getEffectiveStatus(c);
       return st === 'live' || st === 'upcoming' || st === 'ended';
     }).length;
-    const ongoingCampaigns = campaigns.filter((c) => getEffectiveStatus(c) === 'live').length;
-    const totalParticipants = campaigns.reduce((sum, c) => sum + c.totalParticipants, 0);
-    const totalPartneredMerchants = merchants.filter((m) => m.status === 'approved').length;
+    const ongoingCampaigns = filteredCampaigns.filter((c) => getEffectiveStatus(c) === 'live').length;
+    const totalParticipants = filteredCampaigns.reduce((sum, c) => sum + c.totalParticipants, 0);
+    const activeMerchantIds = new Set(filteredCampaigns.map((c) => c.merchantId));
+    const totalPartneredMerchants = merchants.filter(
+      (m) => m.status === 'approved' && (!dateBounds.isFiltered || activeMerchantIds.has(m.id))
+    ).length;
 
     return {
       totalCampaigns,
@@ -68,22 +218,35 @@ export const CmsDashboard: React.FC<CmsDashboardProps> = ({
       totalParticipants,
       totalPartneredMerchants,
     };
-  }, [campaigns, merchants]);
+  }, [filteredCampaigns, merchants, dateBounds.isFiltered]);
 
-  // 14-day participation trend series derived deterministically from campaign participants
+  // Dynamic participation trend series derived deterministically from filtered participants & range
   const trendData = useMemo(() => {
-    const totalBase = Math.max(metrics.totalParticipants, 100);
-    const labels = [
-      'Dec 10', 'Dec 11', 'Dec 12', 'Dec 13', 'Dec 14', 'Dec 15', 'Dec 16',
-      'Dec 17', 'Dec 18', 'Dec 19', 'Dec 20', 'Dec 21', 'Dec 22', 'Dec 23',
-    ];
-    const weights = [4, 5, 6, 5, 7, 8, 9, 8, 10, 11, 13, 12, 14, 15];
+    const dates = dateBounds.chartDates;
+    if (dates.length === 0) return [];
+    const totalBase = metrics.totalParticipants;
+    if (totalBase <= 0) {
+      return dates.map((d) => ({
+        label: formatAxisLabel(d),
+        participants: 0,
+      }));
+    }
+
+    const scaleRatio =
+      dateRange === '7d' ? 0.32 : dateRange === '14d' ? 0.45 : dateRange === '30d' ? 0.72 : 0.55;
+    const weights = dates.map((d, idx) => {
+      const daySeed = d.getDate() * 7 + d.getMonth() * 31 + idx * 3;
+      const trendRamp = 0.55 + (idx / Math.max(dates.length - 1, 1)) * 0.9;
+      const wave = 0.8 + ((daySeed % 9) / 18);
+      return trendRamp * wave;
+    });
     const weightSum = weights.reduce((a, b) => a + b, 0);
-    return labels.map((label, idx) => ({
-      label,
-      participants: Math.max(8, Math.round((totalBase * 0.45 * weights[idx]) / weightSum)),
+
+    return dates.map((d, idx) => ({
+      label: formatAxisLabel(d),
+      participants: Math.max(1, Math.round((totalBase * scaleRatio * weights[idx]) / weightSum)),
     }));
-  }, [metrics.totalParticipants]);
+  }, [dateBounds.chartDates, metrics.totalParticipants, dateRange]);
 
   const maxTrendVal = Math.max(...trendData.map((d) => d.participants), 1);
 
@@ -96,11 +259,11 @@ export const CmsDashboard: React.FC<CmsDashboardProps> = ({
       ended: 0,
       rejected: 0,
     };
-    campaigns.forEach((c) => {
+    filteredCampaigns.forEach((c) => {
       const st = getEffectiveStatus(c);
       if (st in counts) counts[st as keyof typeof counts] += 1;
     });
-    const total = Math.max(campaigns.length, 1);
+    const total = Math.max(filteredCampaigns.length, 1);
     return [
       { key: 'live', label: 'Ongoing / Live', count: counts.live, pct: Math.round((counts.live / total) * 100), bar: 'bg-emerald-500' },
       { key: 'upcoming', label: 'Upcoming', count: counts.upcoming, pct: Math.round((counts.upcoming / total) * 100), bar: 'bg-sky-500' },
@@ -109,21 +272,21 @@ export const CmsDashboard: React.FC<CmsDashboardProps> = ({
       { key: 'ended', label: 'Completed', count: counts.ended, pct: Math.round((counts.ended / total) * 100), bar: 'bg-slate-400' },
       { key: 'rejected', label: 'Rejected', count: counts.rejected, pct: Math.round((counts.rejected / total) * 100), bar: 'bg-rose-500' },
     ];
-  }, [campaigns]);
+  }, [filteredCampaigns]);
 
   const topCampaigns = useMemo(
     () =>
-      [...campaigns]
+      [...filteredCampaigns]
         .sort((a, b) => b.totalParticipants - a.totalParticipants)
         .slice(0, 5),
-    [campaigns]
+    [filteredCampaigns]
   );
 
   const merchantPerformance = useMemo(() => {
     return merchants
       .filter((m) => m.status === 'approved')
       .map((m) => {
-        const mCampaigns = campaigns.filter((c) => c.merchantId === m.id);
+        const mCampaigns = filteredCampaigns.filter((c) => c.merchantId === m.id);
         const participants = mCampaigns.reduce((sum, c) => sum + c.totalParticipants, 0);
         const liveCount = mCampaigns.filter((c) => getEffectiveStatus(c) === 'live').length;
         return {
@@ -135,25 +298,26 @@ export const CmsDashboard: React.FC<CmsDashboardProps> = ({
           participants,
         };
       })
+      .filter((m) => !dateBounds.isFiltered || m.campaigns > 0)
       .sort((a, b) => b.participants - a.participants)
       .slice(0, 6);
-  }, [merchants, campaigns]);
+  }, [merchants, filteredCampaigns, dateBounds.isFiltered]);
 
   const recentSubmissions = useMemo(
     () =>
-      [...campaigns]
+      [...filteredCampaigns]
         .sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime())
         .slice(0, 5),
-    [campaigns]
+    [filteredCampaigns]
   );
 
-  const newAppsCount = applications.filter((a) => a.cooperationStatus === 'new').length;
+  const newAppsCount = filteredApplications.filter((a) => a.cooperationStatus === 'new').length;
 
   const kpiCards = [
     {
       label: 'Total Campaigns',
       value: metrics.totalCampaigns,
-      sub: 'Across all merchants',
+      sub: dateBounds.isFiltered ? 'Matching selected range' : 'Across all merchants',
       Icon: Megaphone,
       action: () => onNavigateTab('campaigns', 'all'),
     },
@@ -182,7 +346,7 @@ export const CmsDashboard: React.FC<CmsDashboardProps> = ({
     {
       label: 'Total Participants',
       value: metrics.totalParticipants.toLocaleString(),
-      sub: 'Cumulative campaign joins',
+      sub: dateBounds.isFiltered ? 'Joins in range' : 'Cumulative campaign joins',
       Icon: Users,
       action: () => onNavigateTab('analytics'),
     },
@@ -206,13 +370,25 @@ export const CmsDashboard: React.FC<CmsDashboardProps> = ({
   const plotH = svgH - padT - padB;
 
   const points = trendData.map((d, idx) => {
-    const x = padL + (idx / Math.max(trendData.length - 1, 1)) * plotW;
+    const x =
+      trendData.length === 1
+        ? padL + plotW / 2
+        : padL + (idx / Math.max(trendData.length - 1, 1)) * plotW;
     const y = padT + plotH - (d.participants / (maxTrendVal * 1.15)) * plotH;
     return { ...d, x, y };
   });
 
-  const linePath = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
-  const areaPath = `${linePath} L ${points[points.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${points[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
+  const linePath =
+    points.length > 0
+      ? points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ')
+      : '';
+  const areaPath =
+    points.length > 1
+      ? `${linePath} L ${points[points.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${points[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`
+      : '';
+  const labelStep =
+    points.length <= 8 ? 1 : points.length <= 16 ? 2 : Math.ceil(points.length / 7);
+  const peakDisplay = trendData.length > 0 ? Math.max(...trendData.map((d) => d.participants)) : 0;
 
   return (
     <div className="space-y-6">
@@ -239,6 +415,74 @@ export const CmsDashboard: React.FC<CmsDashboardProps> = ({
           >
             Pending Review ({metrics.pendingApproval})
           </button>
+        </div>
+      </div>
+
+      {/* Time Range Filter Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-xl px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="inline-flex items-center bg-slate-50 border border-slate-200 rounded-lg p-0.5">
+            {RANGE_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => handleRangeChange(opt.id)}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                  dateRange === opt.id
+                    ? 'bg-orange-600 text-white'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          {dateRange === 'custom' && (
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <Calendar className="w-3.5 h-3.5 text-slate-400" />
+              <input
+                type="date"
+                aria-label="Start date"
+                value={customFrom}
+                onChange={(e) => {
+                  setCustomFrom(e.target.value);
+                  setHoveredIdx(null);
+                }}
+                className="px-2 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-orange-500/25 focus:border-orange-400"
+              />
+              <span className="text-slate-400">–</span>
+              <input
+                type="date"
+                aria-label="End date"
+                value={customTo}
+                onChange={(e) => {
+                  setCustomTo(e.target.value);
+                  setHoveredIdx(null);
+                }}
+                className="px-2 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-orange-500/25 focus:border-orange-400"
+              />
+              {(customFrom || customTo) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCustomFrom('');
+                    setCustomTo('');
+                    setHoveredIdx(null);
+                  }}
+                  className="ml-1 px-2 py-1 text-xs font-medium text-slate-500 hover:text-slate-900 transition-colors"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="text-xs text-slate-500 font-medium">
+          <span className="text-slate-700 font-semibold">{dateBounds.label}</span>
+          <span className="mx-1.5 text-slate-300">·</span>
+          <span className="font-mono tabular-nums">{filteredCampaigns.length}</span> campaigns
         </div>
       </div>
 
@@ -272,15 +516,15 @@ export const CmsDashboard: React.FC<CmsDashboardProps> = ({
           <div className="flex items-center justify-between gap-4">
             <div>
               <h2 className="text-sm font-semibold text-slate-900">Campaign Participation Trend</h2>
-              <p className="text-xs text-slate-500 mt-0.5">Daily participant joins · Dec 10 – Dec 23, 2026</p>
+              <p className="text-xs text-slate-500 mt-0.5">Daily participant joins · {dateBounds.label}</p>
             </div>
             <div className="text-xs text-slate-500 font-mono tabular-nums">
-              {hoveredIdx !== null ? (
+              {hoveredIdx !== null && points[hoveredIdx] ? (
                 <span className="font-semibold text-orange-700">
                   {points[hoveredIdx].label}: {points[hoveredIdx].participants} joins
                 </span>
               ) : (
-                <span>Peak: {maxTrendVal} / day</span>
+                <span>Peak: {peakDisplay} / day</span>
               )}
             </div>
           </div>
@@ -307,35 +551,42 @@ export const CmsDashboard: React.FC<CmsDashboardProps> = ({
                 );
               })}
 
-              <path d={areaPath} fill="url(#tgOrangeArea)" />
-              <path d={linePath} fill="none" stroke="#ea580c" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+              {areaPath && <path d={areaPath} fill="url(#tgOrangeArea)" />}
+              {linePath && (
+                <path d={linePath} fill="none" stroke="#ea580c" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+              )}
 
-              {points.map((p, idx) => (
-                <g
-                  key={p.label}
-                  onMouseEnter={() => setHoveredIdx(idx)}
-                  onMouseLeave={() => setHoveredIdx(null)}
-                  className="cursor-pointer"
-                >
-                  <rect x={p.x - 16} y={padT} width={32} height={plotH + 20} fill="transparent" />
-                  {hoveredIdx === idx && (
-                    <line x1={p.x} y1={padT} x2={p.x} y2={padT + plotH} stroke="#fdba74" strokeWidth="1.5" strokeDasharray="3 3" />
-                  )}
-                  <circle
-                    cx={p.x}
-                    cy={p.y}
-                    r={hoveredIdx === idx ? 5 : 3}
-                    fill="#ea580c"
-                    stroke="#ffffff"
-                    strokeWidth="1.5"
-                  />
-                  {idx % 2 === 0 && (
-                    <text x={p.x} y={svgH - 8} textAnchor="middle" className="fill-slate-500 text-[10px]">
-                      {p.label}
-                    </text>
-                  )}
-                </g>
-              ))}
+              {points.map((p, idx) => {
+                const hitW = Math.max(12, Math.min(32, plotW / Math.max(points.length, 1)));
+                const showLabel =
+                  idx % labelStep === 0 || (idx === points.length - 1 && (points.length - 1) % labelStep >= Math.max(1, Math.floor(labelStep / 2)));
+                return (
+                  <g
+                    key={`${p.label}-${idx}`}
+                    onMouseEnter={() => setHoveredIdx(idx)}
+                    onMouseLeave={() => setHoveredIdx(null)}
+                    className="cursor-pointer"
+                  >
+                    <rect x={p.x - hitW / 2} y={padT} width={hitW} height={plotH + 20} fill="transparent" />
+                    {hoveredIdx === idx && (
+                      <line x1={p.x} y1={padT} x2={p.x} y2={padT + plotH} stroke="#fdba74" strokeWidth="1.5" strokeDasharray="3 3" />
+                    )}
+                    <circle
+                      cx={p.x}
+                      cy={p.y}
+                      r={hoveredIdx === idx ? 5 : points.length > 20 ? 2.5 : 3}
+                      fill="#ea580c"
+                      stroke="#ffffff"
+                      strokeWidth="1.5"
+                    />
+                    {showLabel && (
+                      <text x={p.x} y={svgH - 8} textAnchor="middle" className="fill-slate-500 text-[10px]">
+                        {p.label}
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
             </svg>
           </div>
         </div>
@@ -344,7 +595,11 @@ export const CmsDashboard: React.FC<CmsDashboardProps> = ({
         <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col justify-between gap-4">
           <div>
             <h2 className="text-sm font-semibold text-slate-900">Campaign Status Distribution</h2>
-            <p className="text-xs text-slate-500 mt-0.5">{campaigns.length} total campaigns tracked</p>
+            <p className="text-xs text-slate-500 mt-0.5">
+              {dateBounds.isFiltered
+                ? `${filteredCampaigns.length} campaigns in range`
+                : `${filteredCampaigns.length} total campaigns tracked`}
+            </p>
           </div>
 
           <div className="space-y-3.5">
@@ -401,28 +656,36 @@ export const CmsDashboard: React.FC<CmsDashboardProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {topCampaigns.map((camp) => (
-                  <tr
-                    key={camp.id}
-                    onClick={() => onOpenCampaign(camp.id)}
-                    className="hover:bg-orange-50/40 cursor-pointer transition-colors"
-                  >
-                    <td className="py-3 px-4">
-                      <div className="font-semibold text-slate-900 truncate max-w-[260px]">
-                        {camp.campaignItem.title}
-                      </div>
-                      <div className="text-[11px] text-slate-500 mt-0.5">
-                        {camp.merchantName} · {camp.category}
-                      </div>
-                    </td>
-                    <td className="py-3 px-4">
-                      <StatusLabel status={getEffectiveStatus(camp)} />
-                    </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-slate-900">
-                      {camp.totalParticipants.toLocaleString()}
+                {topCampaigns.length === 0 ? (
+                  <tr>
+                    <td colSpan={3} className="py-8 px-4 text-center text-xs text-slate-400">
+                      No campaigns in the selected date range.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  topCampaigns.map((camp) => (
+                    <tr
+                      key={camp.id}
+                      onClick={() => onOpenCampaign(camp.id)}
+                      className="hover:bg-orange-50/40 cursor-pointer transition-colors"
+                    >
+                      <td className="py-3 px-4">
+                        <div className="font-semibold text-slate-900 truncate max-w-[260px]">
+                          {camp.campaignItem.title}
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-0.5">
+                          {camp.merchantName} · {camp.category}
+                        </div>
+                      </td>
+                      <td className="py-3 px-4">
+                        <StatusLabel status={getEffectiveStatus(camp)} />
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-slate-900">
+                        {camp.totalParticipants.toLocaleString()}
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -453,28 +716,36 @@ export const CmsDashboard: React.FC<CmsDashboardProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {recentSubmissions.map((camp) => (
-                  <tr
-                    key={camp.id}
-                    onClick={() => onOpenCampaign(camp.id)}
-                    className="hover:bg-orange-50/40 cursor-pointer transition-colors"
-                  >
-                    <td className="py-3 px-4">
-                      <div className="font-semibold text-slate-900 truncate max-w-[230px]">
-                        {camp.campaignItem.title}
-                      </div>
-                      <div className="text-[11px] text-slate-500 mt-0.5">{camp.merchantName}</div>
-                    </td>
-                    <td className="py-3 px-4 font-mono tabular-nums text-slate-500 whitespace-nowrap">
-                      {formatDateShort(camp.submittedAt)}
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      <div className="inline-flex justify-end">
-                        <StatusLabel status={getEffectiveStatus(camp)} />
-                      </div>
+                {recentSubmissions.length === 0 ? (
+                  <tr>
+                    <td colSpan={3} className="py-8 px-4 text-center text-xs text-slate-400">
+                      No campaigns in the selected date range.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  recentSubmissions.map((camp) => (
+                    <tr
+                      key={camp.id}
+                      onClick={() => onOpenCampaign(camp.id)}
+                      className="hover:bg-orange-50/40 cursor-pointer transition-colors"
+                    >
+                      <td className="py-3 px-4">
+                        <div className="font-semibold text-slate-900 truncate max-w-[230px]">
+                          {camp.campaignItem.title}
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-0.5">{camp.merchantName}</div>
+                      </td>
+                      <td className="py-3 px-4 font-mono tabular-nums text-slate-500 whitespace-nowrap">
+                        {formatDateShort(camp.submittedAt)}
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <div className="inline-flex justify-end">
+                          <StatusLabel status={getEffectiveStatus(camp)} />
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -508,17 +779,25 @@ export const CmsDashboard: React.FC<CmsDashboardProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {merchantPerformance.map((m) => (
-                <tr key={m.id} className="hover:bg-slate-50 transition-colors">
-                  <td className="py-3 px-5 font-semibold text-slate-900">{m.name}</td>
-                  <td className="py-3 px-4 text-slate-600">{m.category}</td>
-                  <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700">{m.campaigns}</td>
-                  <td className="py-3 px-4 text-right font-mono tabular-nums text-emerald-700 font-medium">{m.liveCount}</td>
-                  <td className="py-3 px-5 text-right font-mono tabular-nums font-semibold text-slate-900">
-                    {m.participants.toLocaleString()}
+              {merchantPerformance.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="py-8 px-5 text-center text-xs text-slate-400">
+                    No active merchant campaigns in the selected date range.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                merchantPerformance.map((m) => (
+                  <tr key={m.id} className="hover:bg-slate-50 transition-colors">
+                    <td className="py-3 px-5 font-semibold text-slate-900">{m.name}</td>
+                    <td className="py-3 px-4 text-slate-600">{m.category}</td>
+                    <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700">{m.campaigns}</td>
+                    <td className="py-3 px-4 text-right font-mono tabular-nums text-emerald-700 font-medium">{m.liveCount}</td>
+                    <td className="py-3 px-5 text-right font-mono tabular-nums font-semibold text-slate-900">
+                      {m.participants.toLocaleString()}
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

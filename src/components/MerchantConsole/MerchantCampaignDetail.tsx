@@ -1,38 +1,41 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
-  Pencil,
-  Copy,
-  XCircle,
-  Users,
-  Dice5,
-  BarChart3,
-  FileText,
   Award,
   AlertTriangle,
-  CheckCircle2,
-  Lock,
-  Clock,
   Ban,
-  Ticket,
+  CalendarDays,
+  CheckCircle2,
+  Clock,
+  Copy,
+  Dice5,
+  ExternalLink,
+  Gift,
+  HelpCircle,
+  Lock,
+  PauseCircle,
+  Pencil,
   Power,
   PowerOff,
-  PauseCircle,
+  Radio,
+  Store,
+  Ticket,
+  Trophy,
+  Users,
+  XCircle,
 } from 'lucide-react';
 import { useTopGo } from '../../context/TopGoContext';
-import { Campaign, ClaimableReward, Coupon } from '../../types/topgo';
+import { Campaign, CampaignActivityType, ClaimableReward, Coupon } from '../../types/topgo';
 import { StatusLabel } from '../shared/StatusLabel';
+import { MediaFallback } from '../shared/MediaFallback';
 import {
   assignCompetitionRanks,
-  formatCampaignPeriod,
   formatCurrency,
   formatDateShort,
   getRandomDrawRewardLabel,
   getTierRewardLabel,
   estimateTotalRankWinners,
 } from '../MerchantApp/helpers';
-
-type DetailTab = 'overview' | 'participants' | 'rank_rewards' | 'random_draw' | 'analytics';
 
 interface MerchantCampaignDetailProps {
   campaign: Campaign;
@@ -41,6 +44,68 @@ interface MerchantCampaignDetailProps {
   onDuplicate: (campaignId: string) => void;
   onCancel: (campaignId: string) => void;
 }
+
+const getActivityType = (camp: Campaign): CampaignActivityType =>
+  camp.activityType === 'points_redemption' ? 'points_redemption' : 'rank';
+
+const formatIsoDay = (value?: string) => {
+  if (!value) return '—';
+  return value.slice(0, 10);
+};
+
+const getInitials = (name: string) => {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+};
+
+const InfoTooltip: React.FC<{ text: string; align?: 'left' | 'right' | 'center' }> = ({
+  text,
+  align = 'center',
+}) => {
+  const posCls =
+    align === 'left'
+      ? 'left-0'
+      : align === 'right'
+      ? 'right-0'
+      : 'left-1/2 -translate-x-1/2';
+
+  return (
+    <span className="relative inline-flex items-center group">
+      <button
+        type="button"
+        aria-label={text}
+        className="text-slate-400 hover:text-orange-600 focus:text-orange-600 focus:outline-none transition-colors cursor-help"
+      >
+        <HelpCircle className="w-3.5 h-3.5" />
+      </button>
+      <span
+        role="tooltip"
+        className={`pointer-events-none absolute bottom-full mb-2 ${posCls} z-30 w-56 rounded-lg bg-slate-900 px-2.5 py-1.5 text-[11px] font-normal normal-case tracking-normal leading-snug text-white shadow-lg opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity`}
+      >
+        {text}
+      </span>
+    </span>
+  );
+};
+
+const ActivityTypeBadge: React.FC<{ type: CampaignActivityType }> = ({ type }) => {
+  if (type === 'points_redemption') {
+    return (
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 text-xs font-semibold rounded-md border bg-emerald-50 text-emerald-700 border-emerald-200 whitespace-nowrap">
+        <Gift className="w-3.5 h-3.5 shrink-0" />
+        <span>Points Redemption Campaign</span>
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 text-xs font-semibold rounded-md border bg-orange-50 text-orange-700 border-orange-200 whitespace-nowrap">
+      <Trophy className="w-3.5 h-3.5 shrink-0" />
+      <span>Rank Campaign</span>
+    </span>
+  );
+};
 
 export const MerchantCampaignDetail: React.FC<MerchantCampaignDetailProps> = ({
   campaign,
@@ -52,20 +117,23 @@ export const MerchantCampaignDetail: React.FC<MerchantCampaignDetailProps> = ({
   const {
     activeMerchant,
     getCampaignLeaderboard,
+    comments,
     coupons,
     claimableRewards,
-    rewardSettings,
+    scoreSettings,
     getCouponComputedStatus,
-    getCouponEffectiveExpiry,
     issueRankRewardCoupon,
     runCampaignRandomDraw,
     setCampaignEnabled,
   } = useTopGo();
 
-  const [activeTab, setActiveTab] = useState<DetailTab>('overview');
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [confirmDisable, setConfirmDisable] = useState(false);
+
+  const activityType = getActivityType(campaign);
+  const isPointsCampaign = activityType === 'points_redemption';
+  const pr = campaign.pointsRedemption;
 
   const rawLeaderboard = useMemo(
     () => getCampaignLeaderboard(campaign.id),
@@ -74,12 +142,25 @@ export const MerchantCampaignDetail: React.FC<MerchantCampaignDetailProps> = ({
 
   const ranked = useMemo(() => assignCompetitionRanks(rawLeaderboard), [rawLeaderboard]);
 
+  const campaignComments = useMemo(
+    () => comments.filter((cm) => cm.campaignId === campaign.id),
+    [comments, campaign.id]
+  );
+
+  const commentsByUser = useMemo(() => {
+    const map = new Map<string, number>();
+    campaignComments.forEach((cm) => {
+      map.set(cm.userId, (map.get(cm.userId) || 0) + 1);
+    });
+    return map;
+  }, [campaignComments]);
+
   const rankWinners = useMemo(() => {
-    if (campaign.rankRewardsEnabled === false) return [];
+    if (isPointsCampaign || campaign.rankRewardsEnabled === false) return [];
     return ranked.filter((entry) =>
       campaign.rankRewards.some((tier) => entry.rank >= tier.rankFrom && entry.rank <= tier.rankTo)
     );
-  }, [ranked, campaign.rankRewards, campaign.rankRewardsEnabled]);
+  }, [isPointsCampaign, ranked, campaign.rankRewards, campaign.rankRewardsEnabled]);
 
   const rankWinnerIds = useMemo(() => new Set(rankWinners.map((w) => w.userId)), [rankWinners]);
 
@@ -92,9 +173,15 @@ export const MerchantCampaignDetail: React.FC<MerchantCampaignDetailProps> = ({
     return fromLb + extraEntrants;
   }, [ranked, rankWinnerIds, campaign.drawEntrantIds]);
 
-  const drawWinnersCount = campaign.randomDraw.drawResults?.length || 0;
-  const actualWinnersTotal = rankWinners.length + drawWinnersCount;
   const estRankWinners = estimateTotalRankWinners(campaign);
+  const drawRequested = campaign.randomDraw.enabled ? campaign.randomDraw.winnerCount : 0;
+  const drawWinnersCount = campaign.randomDraw.drawResults?.length || 0;
+
+  const totalPointsInvested = useMemo(
+    () => ranked.reduce((sum, entry) => sum + entry.score, 0),
+    [ranked]
+  );
+  const topRankedPoints = ranked.length > 0 ? Math.max(...ranked.map((e) => e.score)) : 0;
 
   const campaignCoupons = useMemo(
     () => coupons.filter((cp) => cp.campaignId === campaign.id),
@@ -105,6 +192,55 @@ export const MerchantCampaignDetail: React.FC<MerchantCampaignDetailProps> = ({
     () => claimableRewards.filter((rw) => rw.campaignId === campaign.id),
     [claimableRewards, campaign.id]
   );
+
+  const liveCouponCounts = useMemo(() => {
+    const counts = { issued: 0, available: 0, redeemed: 0, expired: 0, revoked: 0 };
+    campaignCoupons.forEach((cp) => {
+      counts.issued += 1;
+      const st = getCouponComputedStatus(cp);
+      if (st === 'active') counts.available += 1;
+      else if (st === 'redeemed') counts.redeemed += 1;
+      else if (st === 'expired') counts.expired += 1;
+      else if (st === 'revoked') counts.revoked += 1;
+    });
+    return counts;
+  }, [campaignCoupons, getCouponComputedStatus]);
+
+  const couponCounts = isPointsCampaign && pr?.couponSummary ? pr.couponSummary : liveCouponCounts;
+  const totalCouponBar = Math.max(couponCounts.issued, 1);
+
+  const rankWinnerCoupons = campaignCoupons.filter((cp) => cp.rewardSource === 'Rank Reward').length;
+  const drawWinnerCoupons = campaignCoupons.filter((cp) => cp.rewardSource === 'Random Draw').length;
+
+  // Points Redemption derived stats
+  const prAvailableQty = pr?.availableQuantity ?? 0;
+  const prTotalRedeemed = pr?.totalRedeemed ?? 0;
+  const prRemainingQty = Math.max(0, prAvailableQty - prTotalRedeemed);
+  const prRequiredPoints = pr?.requiredPoints ?? 0;
+  const prTotalPointsUsed = prTotalRedeemed * prRequiredPoints;
+  const prOriginalPrice = pr?.originalPrice ?? campaign.campaignItem.retailValue;
+  const prStockUsedPct =
+    prAvailableQty > 0 ? Math.min(100, Math.round((prTotalRedeemed / prAvailableQty) * 100)) : 0;
+
+  const totalPoolSlots = estRankWinners + drawRequested;
+  const poolCoveragePct =
+    totalPoolSlots > 0 ? Math.min(100, Math.round((ranked.length / totalPoolSlots) * 100)) : 0;
+
+  // Schedule Progress
+  const scheduleProgress = useMemo(() => {
+    const start = new Date(campaign.campaignItem.startDate).getTime();
+    const end = new Date(campaign.campaignItem.endDate).getTime();
+    const now = Date.now();
+    if (Number.isNaN(start) || Number.isNaN(end) || end <= start) {
+      return { totalDays: 1, elapsedDay: 1, pct: 100 };
+    }
+    const dayMs = 86400000;
+    const totalDays = Math.max(1, Math.round((end - start) / dayMs) + 1);
+    const elapsedRaw = Math.floor((now - start) / dayMs) + 1;
+    const elapsedDay = Math.max(0, Math.min(totalDays, elapsedRaw));
+    const pct = Math.max(0, Math.min(100, Math.round((elapsedDay / totalDays) * 100)));
+    return { totalDays, elapsedDay, pct };
+  }, [campaign.campaignItem.startDate, campaign.campaignItem.endDate]);
 
   const getWinnerClaimState = (
     userId: string,
@@ -124,233 +260,72 @@ export const MerchantCampaignDetail: React.FC<MerchantCampaignDetailProps> = ({
     return { coupon, reward };
   };
 
-  const computeStatusSummary = (items: { coupon?: Coupon; reward?: ClaimableReward }[]) => {
-    let notClaimed = 0;
-    let active = 0;
-    let redeemed = 0;
-    let expiredOrRevoked = 0;
-    let notSent = 0;
-    for (const item of items) {
-      if (item.coupon) {
-        const st = getCouponComputedStatus(item.coupon);
-        if (st === 'active') active += 1;
-        else if (st === 'redeemed') redeemed += 1;
-        else expiredOrRevoked += 1;
-      } else if (item.reward) {
-        notClaimed += 1;
-      } else {
-        notSent += 1;
-      }
-    }
-    return { notClaimed, active, redeemed, expiredOrRevoked, notSent };
+  const getMatchingTierLabel = (rank: number) => {
+    const tier = campaign.rankRewards.find((r) => rank >= r.rankFrom && rank <= r.rankTo);
+    return tier ? getTierRewardLabel(tier) : '—';
   };
 
-  const rankStatusSummary = useMemo(
-    () =>
-      computeStatusSummary(
-        rankWinners.map((w) => getWinnerClaimState(w.userId, 'Rank Reward'))
-      ),
-    [rankWinners, campaignCoupons, campaignRewards, rewardSettings.globalCouponValidityDays]
-  );
-
-  const drawStatusSummary = useMemo(
-    () =>
-      computeStatusSummary(
-        (campaign.randomDraw.drawResults || []).map((w) =>
-          getWinnerClaimState(w.userId, 'Random Draw', w.couponId, w.rewardId)
-        )
-      ),
-    [campaign.randomDraw.drawResults, campaignCoupons, campaignRewards, rewardSettings.globalCouponValidityDays]
-  );
-
-  const renderStatusStrip = (summary: ReturnType<typeof computeStatusSummary>) => (
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-      <div className="px-3.5 py-2.5 rounded-lg bg-amber-50/70 border border-amber-200/80 flex items-center justify-between">
-        <span className="text-[11px] font-medium text-amber-800">Not Claimed</span>
-        <span className="text-sm font-bold font-mono tabular-nums text-amber-900">
-          {summary.notClaimed + summary.notSent}
-        </span>
-      </div>
-      <div className="px-3.5 py-2.5 rounded-lg bg-emerald-50/70 border border-emerald-200/80 flex items-center justify-between">
-        <span className="text-[11px] font-medium text-emerald-800">Active (Unused)</span>
-        <span className="text-sm font-bold font-mono tabular-nums text-emerald-900">
-          {summary.active}
-        </span>
-      </div>
-      <div className="px-3.5 py-2.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between">
-        <span className="text-[11px] font-medium text-slate-600">Redeemed</span>
-        <span className="text-sm font-bold font-mono tabular-nums text-slate-900">
-          {summary.redeemed}
-        </span>
-      </div>
-      <div className="px-3.5 py-2.5 rounded-lg bg-rose-50/70 border border-rose-200/80 flex items-center justify-between">
-        <span className="text-[11px] font-medium text-rose-800">Expired / Revoked</span>
-        <span className="text-sm font-bold font-mono tabular-nums text-rose-900">
-          {summary.expiredOrRevoked}
-        </span>
-      </div>
-    </div>
-  );
-
-  const renderCouponCodeCell = (coupon?: Coupon, reward?: ClaimableReward) => {
+  const renderCouponBadge = (coupon?: Coupon, reward?: ClaimableReward, onSendReward?: () => void) => {
     if (coupon) {
       const st = getCouponComputedStatus(coupon);
-      const codeClass =
+      const cls =
         st === 'active'
-          ? 'text-emerald-700 font-semibold'
+          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
           : st === 'redeemed'
-          ? 'text-slate-600 font-medium'
+          ? 'bg-slate-100 text-slate-700 border-slate-200'
           : st === 'expired'
-          ? 'text-rose-700 font-medium'
-          : 'text-slate-500 line-through';
-      return <span className={`font-mono text-xs whitespace-nowrap ${codeClass}`}>{coupon.code}</span>;
-    }
-    if (reward) {
-      return (
-        <span className="inline-flex items-center gap-1.5 text-xs text-slate-400 whitespace-nowrap">
-          <Lock className="w-3 h-3 shrink-0" />
-          <span>Hidden until claimed</span>
-        </span>
-      );
-    }
-    return <span className="text-xs text-slate-400">—</span>;
-  };
-
-  const renderCouponStatusCell = (
-    coupon?: Coupon,
-    reward?: ClaimableReward,
-    onSendReward?: () => void
-  ) => {
-    if (coupon) {
-      const st = getCouponComputedStatus(coupon);
-      const expiry = getCouponEffectiveExpiry(coupon);
-      if (st === 'active') {
-        return (
-          <div className="flex flex-col items-end gap-0.5">
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 whitespace-nowrap">
-              <Ticket className="w-3.5 h-3.5 shrink-0" />
-              <span>Claimed · Active</span>
-            </span>
-            <span className="text-[10px] font-mono text-slate-500 whitespace-nowrap">
-              Exp {formatDateShort(expiry.toISOString())}
-            </span>
-          </div>
-        );
-      }
-      if (st === 'redeemed') {
-        return (
-          <div className="flex flex-col items-end gap-0.5">
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 whitespace-nowrap">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              <span>Redeemed</span>
-            </span>
-            <span className="text-[10px] text-slate-500 whitespace-nowrap">
-              {coupon.redeemedAt ? formatDateShort(coupon.redeemedAt) : 'Used'}
-              {coupon.redeemedBy ? ` · ${coupon.redeemedBy.split(' (')[0]}` : ''}
-            </span>
-          </div>
-        );
-      }
-      if (st === 'expired') {
-        return (
-          <div className="flex flex-col items-end gap-0.5">
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 whitespace-nowrap">
-              <Clock className="w-3.5 h-3.5 shrink-0" />
-              <span>Expired</span>
-            </span>
-            <span className="text-[10px] font-mono text-rose-600/80 whitespace-nowrap">
-              Exp {formatDateShort(expiry.toISOString())}
-            </span>
-          </div>
-        );
-      }
+          ? 'bg-amber-50 text-amber-700 border-amber-200'
+          : 'bg-rose-50 text-rose-700 border-rose-200';
+      const label = st === 'active' ? 'Available' : st.charAt(0).toUpperCase() + st.slice(1);
       return (
         <div className="flex flex-col items-end gap-0.5">
-          <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 whitespace-nowrap">
-            <Ban className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-            <span>Revoked</span>
+          <span className={`inline-flex px-2 py-0.5 text-[10px] font-semibold rounded-full border ${cls}`}>
+            {label}
           </span>
-          {coupon.revokeReason && (
-            <span className="text-[10px] text-slate-500 max-w-[160px] truncate" title={coupon.revokeReason}>
-              {coupon.revokeReason}
-            </span>
-          )}
+          <span className="font-mono text-[10px] text-slate-500">{coupon.code}</span>
         </div>
       );
     }
-
     if (reward) {
       return (
         <div className="flex flex-col items-end gap-0.5">
-          <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 whitespace-nowrap">
-            <Clock className="w-3.5 h-3.5 shrink-0" />
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700">
+            <Clock className="w-3 h-3 shrink-0" />
             <span>Not Claimed</span>
           </span>
-          <span className="text-[10px] text-slate-500 whitespace-nowrap">
-            Waiting for user to claim
+          <span className="inline-flex items-center gap-1 text-[10px] text-slate-400">
+            <Lock className="w-2.5 h-2.5 shrink-0" />
+            <span>Hidden until claimed</span>
           </span>
         </div>
       );
     }
-
     if (onSendReward) {
       return (
         <button
+          type="button"
           onClick={onSendReward}
-          className="px-3 py-1.5 text-xs font-semibold text-white bg-orange-600 hover:bg-orange-700 rounded-lg whitespace-nowrap"
+          className="px-2.5 py-1 text-[11px] font-semibold text-white bg-orange-600 hover:bg-orange-700 rounded-lg whitespace-nowrap"
         >
           Send Reward
         </button>
       );
     }
-
-    return (
-      <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 whitespace-nowrap">
-        <Clock className="w-3.5 h-3.5 shrink-0" />
-        <span>Not Claimed</span>
-      </span>
-    );
+    return <span className="text-slate-400">—</span>;
   };
 
   const canEdit =
     campaign.status === 'draft' ||
     campaign.status === 'revision_requested' ||
     campaign.status === 'rejected';
-
   const canCancel =
     campaign.status === 'draft' ||
     campaign.status === 'pending_review' ||
     campaign.status === 'revision_requested' ||
     campaign.status === 'upcoming';
-
   const canToggle = campaign.status === 'live' || campaign.status === 'upcoming';
   const isCampaignEnabled = campaign.isEnabled !== false;
-
   const isCampaignEnded = campaign.status === 'ended';
-
-  const dailyBars = useMemo(() => {
-    const base = Math.max(campaign.totalParticipants, 14);
-    const weights = [0.5, 0.72, 0.65, 0.9, 0.82, 1.0, 0.78];
-    const now = new Date();
-    return weights.map((w, idx) => {
-      const d = new Date(now);
-      d.setDate(now.getDate() - (6 - idx));
-      return {
-        label: d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }),
-        value: campaign.totalParticipants === 0 ? 0 : Math.max(1, Math.round((base * w) / 7)),
-      };
-    });
-  }, [campaign.totalParticipants]);
-
-  const maxBar = Math.max(...dailyBars.map((b) => b.value), 5);
-
-  const tabs: { id: DetailTab; label: string; Icon: React.ComponentType<{ className?: string }> }[] = [
-    { id: 'overview', label: 'Overview', Icon: FileText },
-    { id: 'participants', label: 'Participants', Icon: Users },
-    { id: 'rank_rewards', label: 'Rank Rewards', Icon: Award },
-    { id: 'random_draw', label: 'Random Draw', Icon: Dice5 },
-    { id: 'analytics', label: 'Analytics', Icon: BarChart3 },
-  ];
 
   const handleIssueCoupon = (entry: (typeof ranked)[number], rank: number) => {
     const tier = campaign.rankRewards.find((r) => rank >= r.rankFrom && rank <= r.rankTo);
@@ -379,115 +354,203 @@ export const MerchantCampaignDetail: React.FC<MerchantCampaignDetailProps> = ({
     setFeedback({ ok: res.ok, text: res.message });
   };
 
+  const overviewCards = isPointsCampaign
+    ? [
+        {
+          label: 'Total Redemptions',
+          value: prTotalRedeemed.toLocaleString(),
+          help: `${prStockUsedPct}% of ${prAvailableQty.toLocaleString()} allocated vouchers have been redeemed.`,
+          valueCls: 'text-orange-600',
+          Icon: Gift,
+          align: 'left' as const,
+        },
+        {
+          label: 'Total Points Used',
+          value: `${prTotalPointsUsed.toLocaleString()} pts`,
+          help: `Calculated at ${prRequiredPoints.toLocaleString()} pts per redemption.`,
+          valueCls: 'text-slate-900',
+          Icon: Award,
+          align: 'center' as const,
+        },
+        {
+          label: 'Remaining Quantity',
+          value: prRemainingQty.toLocaleString(),
+          help: `Remaining stock out of ${prAvailableQty.toLocaleString()} allocated vouchers.`,
+          valueCls: prRemainingQty > 0 ? 'text-emerald-600' : 'text-rose-600',
+          Icon: CheckCircle2,
+          align: 'center' as const,
+        },
+        {
+          label: 'Coupons Issued',
+          value: couponCounts.issued.toLocaleString(),
+          help: `Total QR coupons generated (${couponCounts.available} available, ${couponCounts.redeemed} redeemed).`,
+          valueCls: 'text-slate-900',
+          Icon: Ticket,
+          align: 'right' as const,
+        },
+      ]
+    : [
+        {
+          label: 'Total Participants',
+          value: campaign.totalParticipants.toLocaleString(),
+          help: 'Total unique users who joined this campaign leaderboard.',
+          valueCls: 'text-orange-600',
+          Icon: Users,
+          align: 'left' as const,
+        },
+        {
+          label: 'Ranked Users',
+          value: ranked.length.toLocaleString(),
+          help: 'Participants currently eligible with recorded points on the leaderboard.',
+          valueCls: 'text-slate-900',
+          Icon: Trophy,
+          align: 'center' as const,
+        },
+        {
+          label: 'Rank Winners',
+          value: rankWinnerCoupons.toLocaleString(),
+          help: `Rank reward coupons issued so far (out of ${estRankWinners} estimated reward slots).`,
+          valueCls: 'text-emerald-600',
+          Icon: Award,
+          align: 'center' as const,
+        },
+        {
+          label: 'Random Draw Winners',
+          value: drawWinnerCoupons.toLocaleString(),
+          help: `${drawRequested} bonus draw winner slot(s) requested for this campaign.`,
+          valueCls: 'text-slate-900',
+          Icon: Dice5,
+          align: 'right' as const,
+        },
+      ];
+
+  const mapsUrl = campaign.shopDetails.googleMapsUrl || activeMerchant.mapsUrl;
+
   return (
-    <div className="space-y-6">
-      {/* Top Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-start gap-3 min-w-0">
-          <button
-            onClick={onBack}
-            className="p-2 text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors shrink-0"
-            aria-label="Back to campaigns"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </button>
-          <div className="min-w-0">
+    <div className="space-y-5">
+      {/* Utility Back & Breadcrumb Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex items-center gap-1.5 font-semibold text-slate-700 hover:text-orange-600 transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Back to All Campaigns</span>
+        </button>
+        <span className="text-slate-400">
+          Merchant Console / Campaign Management / <span className="text-slate-600 font-medium">Detail</span>
+        </span>
+      </div>
+
+      {/* Hero Header Card */}
+      <header className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="min-w-0 space-y-2">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-xl font-bold tracking-tight text-slate-900 truncate">
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
                 {campaign.campaignItem.title}
               </h1>
+              <ActivityTypeBadge type={activityType} />
               <StatusLabel status={campaign.status} />
               {canToggle && !isCampaignEnabled && (
-                <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 whitespace-nowrap">
-                  <PauseCircle className="w-3.5 h-3.5 shrink-0" />
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-full border bg-amber-50 text-amber-700 border-amber-200">
+                  <PauseCircle className="w-3 h-3 shrink-0" />
                   <span>Disabled</span>
                 </span>
               )}
             </div>
-            <div className="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="font-mono">
-                {formatCampaignPeriod(campaign.campaignItem.startDate, campaign.campaignItem.endDate)}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+              <span>
+                Campaign ID:{' '}
+                <span className="font-mono font-semibold text-slate-700">{campaign.id}</span>
               </span>
-              <span>·</span>
-              <span className="font-mono">{campaign.totalParticipants} participants</span>
+              <span>
+                Submission Date:{' '}
+                <span className="font-mono font-semibold text-slate-700">
+                  {formatIsoDay(campaign.submittedAt)}
+                </span>
+              </span>
+              <span>
+                Shop:{' '}
+                <span className="font-semibold text-slate-700">{activeMerchant.name}</span>
+              </span>
             </div>
           </div>
-        </div>
 
-        <div className="flex items-center gap-2 shrink-0 flex-wrap">
-          {canToggle && (
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            {canToggle && (
+              <button
+                type="button"
+                onClick={handleToggleEnabled}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl transition-colors ${
+                  isCampaignEnabled
+                    ? 'text-amber-700 bg-white border border-amber-200 hover:bg-amber-50'
+                    : 'text-white bg-emerald-600 hover:bg-emerald-700'
+                }`}
+              >
+                {isCampaignEnabled ? (
+                  <>
+                    <PowerOff className="w-3.5 h-3.5" />
+                    <span>Disable</span>
+                  </>
+                ) : (
+                  <>
+                    <Power className="w-3.5 h-3.5" />
+                    <span>Enable</span>
+                  </>
+                )}
+              </button>
+            )}
+            {canEdit && (
+              <button
+                type="button"
+                onClick={() => onEdit(campaign.id)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-orange-600 hover:bg-orange-700 rounded-xl transition-colors"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span>Edit</span>
+              </button>
+            )}
             <button
               type="button"
-              onClick={handleToggleEnabled}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
-                isCampaignEnabled
-                  ? 'text-amber-700 bg-white border border-amber-200 hover:bg-amber-50'
-                  : 'text-white bg-emerald-600 hover:bg-emerald-700'
-              }`}
+              onClick={() => onDuplicate(campaign.id)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl transition-colors"
             >
-              {isCampaignEnabled ? (
-                <>
-                  <PowerOff className="w-3.5 h-3.5" />
-                  <span>Disable Campaign</span>
-                </>
-              ) : (
-                <>
-                  <Power className="w-3.5 h-3.5" />
-                  <span>Enable Campaign</span>
-                </>
-              )}
+              <Copy className="w-3.5 h-3.5" />
+              <span>Duplicate</span>
             </button>
-          )}
-          {canEdit && (
-            <button
-              onClick={() => onEdit(campaign.id)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-orange-600 hover:bg-orange-700 rounded-lg transition-colors"
-            >
-              <Pencil className="w-3.5 h-3.5" />
-              <span>Edit</span>
-            </button>
-          )}
-          <button
-            onClick={() => onDuplicate(campaign.id)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors"
-          >
-            <Copy className="w-3.5 h-3.5" />
-            <span>Duplicate</span>
-          </button>
-          {canCancel && (
-            <button
-              onClick={() => setConfirmCancel(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-rose-700 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg transition-colors"
-            >
-              <XCircle className="w-3.5 h-3.5" />
-              <span>Cancel</span>
-            </button>
-          )}
+            {canCancel && (
+              <button
+                type="button"
+                onClick={() => setConfirmCancel(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-rose-700 bg-white border border-rose-200 hover:bg-rose-50 rounded-xl transition-colors"
+              >
+                <XCircle className="w-3.5 h-3.5" />
+                <span>Cancel</span>
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      </header>
 
-      {/* Disabled Notice Banner */}
+      {/* Notices */}
       {canToggle && !isCampaignEnabled && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-sm text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 text-xs text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-2.5">
             <PauseCircle className="w-4 h-4 mt-0.5 shrink-0 text-amber-600" />
             <div>
               <div className="font-semibold">Campaign Disabled Early</div>
-              <div className="text-xs mt-0.5 text-amber-800">
-                This campaign is hidden from the TopGo User App and is not accepting new joins, boosts, or comments.
-                {campaign.disabledAt && (
-                  <span>
-                    {' '}Disabled on {formatDateShort(campaign.disabledAt)}
-                    {campaign.disabledBy ? ` by ${campaign.disabledBy}` : ''}.
-                  </span>
-                )}
+              <div className="mt-0.5 text-amber-800">
+                Hidden from the TopGo User App until re-enabled.
+                {campaign.disabledAt ? ` Disabled on ${formatDateShort(campaign.disabledAt)}.` : ''}
               </div>
             </div>
           </div>
           <button
             type="button"
             onClick={handleToggleEnabled}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shrink-0"
           >
             <Power className="w-3.5 h-3.5" />
             <span>Re-enable</span>
@@ -495,22 +558,22 @@ export const MerchantCampaignDetail: React.FC<MerchantCampaignDetailProps> = ({
         </div>
       )}
 
-      {/* Admin Feedback Notice */}
-      {campaign.reviewNote && (campaign.status === 'revision_requested' || campaign.status === 'rejected') && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-sm text-amber-900 flex items-start gap-2.5">
-          <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-amber-600" />
-          <div>
-            <div className="font-semibold">
-              Platform Admin Feedback ({campaign.status === 'revision_requested' ? 'Revision Required' : 'Rejected'})
+      {campaign.reviewNote &&
+        (campaign.status === 'revision_requested' || campaign.status === 'rejected') && (
+          <div className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 text-xs text-amber-900 flex items-start gap-2.5">
+            <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-amber-600" />
+            <div>
+              <div className="font-semibold">
+                Platform Admin Feedback ({campaign.status === 'revision_requested' ? 'Revision Required' : 'Rejected'})
+              </div>
+              <div className="mt-0.5">{campaign.reviewNote}</div>
             </div>
-            <div className="text-xs mt-0.5">{campaign.reviewNote}</div>
           </div>
-        </div>
-      )}
+        )}
 
       {feedback && (
         <div
-          className={`rounded-xl px-4 py-3 text-sm border flex items-center justify-between gap-3 ${
+          className={`rounded-2xl px-4 py-3 text-xs border flex items-center justify-between gap-3 ${
             feedback.ok
               ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
               : 'bg-rose-50 border-rose-200 text-rose-800'
@@ -521,482 +584,746 @@ export const MerchantCampaignDetail: React.FC<MerchantCampaignDetailProps> = ({
             {feedback.text}
           </span>
           <button
+            type="button"
             onClick={() => setFeedback(null)}
-            className="text-xs font-semibold underline opacity-80 hover:opacity-100"
+            className="font-semibold underline opacity-80 hover:opacity-100"
           >
             Dismiss
           </button>
         </div>
       )}
 
-      {/* 5 Tabs */}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="border-b border-slate-200 overflow-x-auto">
-          <nav className="flex px-4 gap-1 min-w-max">
-            {tabs.map(({ id, label, Icon }) => {
-              const active = activeTab === id;
-              return (
-                <button
-                  key={id}
-                  onClick={() => setActiveTab(id)}
-                  className={`inline-flex items-center gap-2 px-3.5 py-3 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap ${
-                    active
-                      ? 'border-orange-600 text-orange-700'
-                      : 'border-transparent text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{label}</span>
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-
-        <div className="p-6">
-          {/* OVERVIEW */}
-          {activeTab === 'overview' && (
-            <div className="space-y-5">
-                <div className="flex flex-col sm:flex-row gap-5">
-                  <img
-                    src={campaign.campaignItem.imageUrl}
-                    alt={campaign.campaignItem.title}
-                    className="w-full sm:w-52 h-40 object-cover rounded-xl border border-slate-200 shrink-0"
-                  />
-                  <div className="flex-1 flex items-center">
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 w-full">
-                      <div className="p-3 rounded-lg bg-slate-50 border border-slate-100">
-                        <div className="text-[11px] text-slate-500">Original Price</div>
-                        <div className="text-sm font-bold font-mono text-slate-900 mt-0.5">
-                          {formatCurrency(campaign.campaignItem.retailValue)}
-                        </div>
-                      </div>
-                      <div className="p-3 rounded-lg bg-slate-50 border border-slate-100">
-                        <div className="text-[11px] text-slate-500">Participants</div>
-                        <div className="text-sm font-bold font-mono text-slate-900 mt-0.5">
-                          {campaign.totalParticipants.toLocaleString()}
-                        </div>
-                      </div>
-                      <div className="p-3 rounded-lg bg-slate-50 border border-slate-100">
-                        <div className="text-[11px] text-slate-500">Est. Winners</div>
-                        <div className="text-sm font-bold font-mono text-slate-900 mt-0.5">
-                          {estRankWinners + (campaign.randomDraw.enabled ? campaign.randomDraw.winnerCount : 0)}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                  <div className="p-4 rounded-xl border border-slate-200 space-y-2">
-                    <div className="text-sm font-semibold text-slate-900">Rank Rewards</div>
-                    {campaign.rankRewardsEnabled === false || campaign.rankRewards.length === 0 ? (
-                      <div className="text-xs text-slate-500">Disabled for this campaign.</div>
-                    ) : (
-                      <div className="space-y-1.5">
-                        {campaign.rankRewards.map((t) => (
-                          <div key={t.id} className="flex items-center justify-between text-xs py-1 border-b border-slate-100 last:border-0">
-                            <span className="font-mono text-slate-700">
-                              Rank {t.rankFrom === t.rankTo ? t.rankFrom : `${t.rankFrom}–${t.rankTo}`}
-                            </span>
-                            <span className="font-semibold text-slate-900">{getTierRewardLabel(t)}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="p-4 rounded-xl border border-slate-200 space-y-2">
-                    <div className="text-sm font-semibold text-slate-900">Random Draw</div>
-                    {!campaign.randomDraw.enabled ? (
-                      <div className="text-xs text-slate-500">Disabled for this campaign.</div>
-                    ) : (
-                      <div className="space-y-1.5 text-xs">
-                        <div className="flex justify-between py-1 border-b border-slate-100">
-                          <span className="text-slate-600">Reward</span>
-                          <span className="font-semibold text-slate-900">{getRandomDrawRewardLabel(campaign.randomDraw)}</span>
-                        </div>
-                        <div className="flex justify-between py-1">
-                          <span className="text-slate-600">Requested Winners</span>
-                          <span className="font-mono font-bold text-slate-900">{campaign.randomDraw.winnerCount}</span>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
+      {/* 4 Overview KPI Cards with ? InfoTooltips */}
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+        {overviewCards.map(({ label, value, help, valueCls, Icon, align }) => (
+          <div
+            key={label}
+            className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 flex items-start justify-between gap-3"
+          >
+            <div className="min-w-0">
+              <div className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500">
+                <span>{label}</span>
+                <InfoTooltip text={help} align={align} />
+              </div>
+              <div className={`text-2xl font-bold font-mono tabular-nums mt-2 ${valueCls}`}>
+                {value}
+              </div>
             </div>
-          )}
+            <span className="w-9 h-9 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
+              <Icon className="w-4 h-4" />
+            </span>
+          </div>
+        ))}
+      </div>
 
-          {/* PARTICIPANTS */}
-          {activeTab === 'participants' && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
+      {/* Main Two-Column Layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+        {/* LEFT COLUMN */}
+        <div className="lg:col-span-2 space-y-5">
+          {/* CAMPAIGN INFORMATION (No Campaign Description per Platform CMS standard) */}
+          <section className="bg-white border border-slate-200 rounded-2xl">
+            <div className="px-5 py-3.5 border-b border-slate-100 flex items-center gap-2">
+              <CalendarDays className="w-4 h-4 text-orange-600 shrink-0" />
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900">
+                Campaign Information
+              </h2>
+            </div>
+            <div className="p-5 flex flex-col sm:flex-row gap-4 items-start">
+              <MediaFallback
+                src={campaign.campaignItem.imageUrl}
+                alt={campaign.campaignItem.title}
+                className="w-full sm:w-36 h-28 rounded-xl object-cover bg-slate-100 shrink-0"
+                fallbackLabel={campaign.campaignItem.title}
+              />
+              <dl className="flex-1 min-w-0 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-xs w-full">
+                <div className="sm:col-span-2">
+                  <dt className="text-slate-500">Campaign Name</dt>
+                  <dd className="text-sm font-bold text-slate-900 mt-0.5">
+                    {campaign.campaignItem.title}
+                  </dd>
+                </div>
                 <div>
-                  <h2 className="text-base font-semibold text-slate-900">Participants</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    {campaign.totalParticipants} total participants · {ranked.length} active on leaderboard
-                  </p>
+                  <dt className="text-slate-500">Original Price</dt>
+                  <dd className="font-mono font-semibold text-slate-900 mt-0.5">
+                    {formatCurrency(isPointsCampaign ? prOriginalPrice : campaign.campaignItem.retailValue)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-slate-500">Created Date</dt>
+                  <dd className="font-mono text-slate-800 mt-0.5">
+                    {formatIsoDay(campaign.submittedAt)}
+                  </dd>
+                </div>
+                <div className="sm:col-span-2">
+                  <dt className="text-slate-500">Campaign Period</dt>
+                  <dd className="font-mono text-slate-800 mt-0.5">
+                    {formatIsoDay(campaign.campaignItem.startDate)} →{' '}
+                    {formatIsoDay(campaign.campaignItem.endDate)}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          </section>
+
+          {/* REWARD CONFIGURATION (Conditional strictly on Activity Type) */}
+          <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                {isPointsCampaign ? (
+                  <Gift className="w-4 h-4 text-emerald-600 shrink-0" />
+                ) : (
+                  <Trophy className="w-4 h-4 text-orange-600 shrink-0" />
+                )}
+                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900">
+                  Reward Configuration
+                </h2>
+              </div>
+              <span className="text-[11px] font-medium text-slate-400">
+                {isPointsCampaign ? 'Points Redemption Campaign' : 'Rank Campaign'}
+              </span>
+            </div>
+
+            {isPointsCampaign ? (
+              <div className="p-5 space-y-4 text-xs">
+                <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3.5">
+                  <div className="sm:col-span-2">
+                    <dt className="text-slate-500">Reward Item</dt>
+                    <dd className="text-sm font-bold text-slate-900 mt-0.5">
+                      {pr?.rewardItemName || campaign.campaignItem.itemName}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-500">Required Platform Points</dt>
+                    <dd className="font-mono font-bold text-emerald-700 mt-0.5">
+                      {prRequiredPoints.toLocaleString()} pts
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-500">Original Price</dt>
+                    <dd className="font-mono font-semibold text-slate-900 mt-0.5">
+                      {formatCurrency(prOriginalPrice)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-500">Available Quantity</dt>
+                    <dd className="font-mono font-semibold text-slate-900 mt-0.5">
+                      {prAvailableQty.toLocaleString()}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-500">Total Redeemed</dt>
+                    <dd className="font-mono font-semibold text-orange-600 mt-0.5">
+                      {prTotalRedeemed.toLocaleString()}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-500">Remaining Quantity</dt>
+                    <dd className="font-mono font-bold text-emerald-600 mt-0.5">
+                      {prRemainingQty.toLocaleString()}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-500">Coupon Validity</dt>
+                    <dd className="font-mono text-slate-800 mt-0.5">
+                      {pr?.couponValidityDays || 14} days after redemption
+                    </dd>
+                  </div>
+                </dl>
+
+                {/* Stock Utilization Bar */}
+                <div className="pt-2 space-y-1.5">
+                  <div className="flex justify-between text-[11px] text-slate-500">
+                    <span>Redemption Stock Progress</span>
+                    <span className="font-mono font-semibold text-slate-700">
+                      {prTotalRedeemed} / {prAvailableQty} ({prStockUsedPct}%)
+                    </span>
+                  </div>
+                  <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-emerald-500 rounded-full transition-all"
+                      style={{ width: `${prStockUsedPct}%` }}
+                    />
+                  </div>
+                </div>
+
+                {pr?.couponNotes && (
+                  <div className="rounded-xl bg-slate-50 px-3.5 py-2.5 text-[11px] text-slate-600 leading-relaxed">
+                    <span className="font-semibold text-slate-800">Coupon Information: </span>
+                    {pr.couponNotes}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {/* Rank Rewards Table */}
+                <div className="p-5 pb-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-bold text-slate-900">Rank Rewards</span>
+                    <span className="text-slate-500">
+                      {campaign.rankRewards.length} tier(s) · {estRankWinners} estimated winners
+                    </span>
+                  </div>
+
+                  {campaign.rankRewardsEnabled === false || campaign.rankRewards.length === 0 ? (
+                    <div className="py-5 text-center text-xs text-slate-500 bg-slate-50 rounded-xl">
+                      Rank Rewards are disabled for this campaign.
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                      <table className="w-full text-left text-xs">
+                        <thead>
+                          <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold">
+                            <th className="py-2.5 px-4">Reward Item</th>
+                            <th className="py-2.5 px-3 whitespace-nowrap">Rank From / To</th>
+                            <th className="py-2.5 px-3 whitespace-nowrap">Reward Type</th>
+                            <th className="py-2.5 px-3 whitespace-nowrap">Discount Value</th>
+                            <th className="py-2.5 px-4 text-right whitespace-nowrap">Est. Winners</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {campaign.rankRewards.map((tier) => (
+                            <tr key={tier.id} className="bg-white">
+                              <td className="py-2.5 px-4 font-semibold text-slate-900">
+                                {tier.prizeTitle}
+                              </td>
+                              <td className="py-2.5 px-3 font-mono text-slate-700 whitespace-nowrap">
+                                Rank {tier.rankFrom} – {tier.rankTo}
+                              </td>
+                              <td className="py-2.5 px-3 whitespace-nowrap">
+                                <span
+                                  className={`inline-flex px-2 py-0.5 text-[11px] font-semibold rounded-md border ${
+                                    tier.rewardType === 'Discount'
+                                      ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                      : 'bg-orange-50 text-orange-700 border-orange-200'
+                                  }`}
+                                >
+                                  {tier.rewardType === 'Discount' ? 'Discount' : 'Free Reward'}
+                                </span>
+                              </td>
+                              <td className="py-2.5 px-3 font-mono text-slate-800 whitespace-nowrap">
+                                {tier.rewardType === 'Discount'
+                                  ? `${tier.discountPercent || 0}% OFF`
+                                  : `100% Free (${formatCurrency(tier.retailValue)})`}
+                              </td>
+                              <td className="py-2.5 px-4 text-right font-mono font-bold text-slate-900">
+                                {Math.max(0, tier.rankTo - tier.rankFrom + 1)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+
+                {/* Random Draw Sub-Section */}
+                <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2 text-xs">
+                      <Dice5 className="w-4 h-4 text-orange-600 shrink-0" />
+                      <span className="font-bold text-slate-900">Random Draw</span>
+                      <span
+                        className={`inline-flex px-2 py-0.5 text-[10px] font-semibold rounded-full border ${
+                          !campaign.randomDraw.enabled
+                            ? 'bg-slate-100 text-slate-500 border-slate-200'
+                            : campaign.randomDraw.drawExecuted
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : 'bg-amber-50 text-amber-700 border-amber-200'
+                        }`}
+                      >
+                        {!campaign.randomDraw.enabled
+                          ? 'Disabled'
+                          : campaign.randomDraw.drawExecuted
+                          ? 'Executed'
+                          : 'Pending'}
+                      </span>
+                    </div>
+                    {campaign.randomDraw.enabled && (
+                      <div className="text-[11px] text-slate-500 pl-6">
+                        {getRandomDrawRewardLabel(campaign.randomDraw)} ·{' '}
+                        <span className="font-mono font-semibold text-slate-700">
+                          {campaign.randomDraw.winnerCount} requested winners
+                        </span>{' '}
+                        · {eligibleForDraw} eligible
+                      </div>
+                    )}
+                  </div>
+
+                  {campaign.randomDraw.enabled &&
+                    !campaign.randomDraw.drawExecuted &&
+                    isCampaignEnded && (
+                      <button
+                        type="button"
+                        onClick={handleRunDraw}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-orange-600 hover:bg-orange-700 rounded-xl shrink-0"
+                      >
+                        <Dice5 className="w-3.5 h-3.5" />
+                        <span>Run Random Draw</span>
+                      </button>
+                    )}
                 </div>
               </div>
+            )}
+          </section>
 
-              <div className="overflow-x-auto border border-slate-200 rounded-xl">
-                <table className="w-full text-sm text-left">
+          {/* COUPON SUMMARY */}
+          <section className="bg-white border border-slate-200 rounded-2xl">
+            <div className="px-5 py-3.5 border-b border-slate-100 rounded-t-2xl flex items-center gap-2">
+              <Ticket className="w-4 h-4 text-orange-600 shrink-0" />
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900">
+                Coupon Summary
+              </h2>
+              <InfoTooltip
+                text="Available = unused and valid. Redeemed = used in store. Expired = past validity period. Revoked = cancelled by admin."
+                align="left"
+              />
+            </div>
+
+            <div className="p-5 space-y-4">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                {[
+                  { label: 'Total Issued', value: couponCounts.issued, cls: 'bg-slate-50 border-slate-200 text-slate-900' },
+                  { label: 'Available', value: couponCounts.available, cls: 'bg-emerald-50/70 border-emerald-200 text-emerald-700' },
+                  { label: 'Redeemed', value: couponCounts.redeemed, cls: 'bg-sky-50/70 border-sky-200 text-sky-700' },
+                  { label: 'Expired', value: couponCounts.expired, cls: 'bg-amber-50/70 border-amber-200 text-amber-700' },
+                  { label: 'Revoked', value: couponCounts.revoked, cls: 'bg-rose-50/70 border-rose-200 text-rose-700' },
+                ].map((c) => (
+                  <div key={c.label} className={`rounded-xl border px-3 py-2.5 ${c.cls}`}>
+                    <div className="text-[11px] opacity-80">{c.label}</div>
+                    <div className="text-lg font-bold font-mono tabular-nums mt-0.5">{c.value}</div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden flex">
+                <div
+                  className="bg-emerald-500 h-full"
+                  style={{ width: `${(couponCounts.available / totalCouponBar) * 100}%` }}
+                />
+                <div
+                  className="bg-sky-500 h-full"
+                  style={{ width: `${(couponCounts.redeemed / totalCouponBar) * 100}%` }}
+                />
+                <div
+                  className="bg-amber-400 h-full"
+                  style={{ width: `${(couponCounts.expired / totalCouponBar) * 100}%` }}
+                />
+                <div
+                  className="bg-rose-500 h-full"
+                  style={{ width: `${(couponCounts.revoked / totalCouponBar) * 100}%` }}
+                />
+              </div>
+            </div>
+          </section>
+
+          {/* PARTICIPATION RECORDS */}
+          <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Users className="w-4 h-4 text-orange-600 shrink-0" />
+                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900">
+                  {isPointsCampaign ? 'Redemption Records' : 'Participation Records'}
+                </h2>
+              </div>
+              <span className="text-[11px] text-slate-400 font-mono">
+                {isPointsCampaign
+                  ? `${pr?.redemptionRecords?.length || 0} record(s)`
+                  : `${ranked.length} ranked`}
+              </span>
+            </div>
+
+            <div className="overflow-x-auto">
+              {isPointsCampaign ? (
+                <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500">
+                    <tr className="bg-slate-50/70 border-b border-slate-100 text-slate-500 font-semibold">
+                      <th className="py-2.5 px-5">Customer</th>
+                      <th className="py-2.5 px-4 text-right">Points Used</th>
+                      <th className="py-2.5 px-4">Coupon Code</th>
+                      <th className="py-2.5 px-4">Status</th>
+                      <th className="py-2.5 px-5 text-right">Redeemed Date</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {!pr?.redemptionRecords?.length ? (
+                      <tr>
+                        <td colSpan={5} className="py-8 px-4 text-center text-xs text-slate-400">
+                          No redemption records yet.
+                        </td>
+                      </tr>
+                    ) : (
+                      pr.redemptionRecords.map((rec) => (
+                        <tr key={rec.id} className="bg-white">
+                          <td className="py-3 px-5">
+                            <div className="flex items-center gap-2.5">
+                              <span className="w-8 h-8 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[11px] flex items-center justify-center shrink-0">
+                                {getInitials(rec.userName)}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="font-semibold text-slate-900">{rec.userName}</div>
+                                <div className="text-[11px] text-slate-400">{rec.userHandle}</div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 text-right font-mono font-bold text-orange-600 whitespace-nowrap">
+                            {rec.pointsUsed.toLocaleString()} pts
+                          </td>
+                          <td className="py-3 px-4 font-mono text-slate-700 whitespace-nowrap">
+                            {rec.couponCode}
+                          </td>
+                          <td className="py-3 px-4 whitespace-nowrap">
+                            <span
+                              className={`inline-flex px-2 py-0.5 text-[10px] font-semibold rounded-full border ${
+                                rec.couponStatus === 'active'
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : rec.couponStatus === 'redeemed'
+                                  ? 'bg-sky-50 text-sky-700 border-sky-200'
+                                  : rec.couponStatus === 'expired'
+                                  ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                  : 'bg-rose-50 text-rose-700 border-rose-200'
+                              }`}
+                            >
+                              {rec.couponStatus === 'active'
+                                ? 'Available'
+                                : rec.couponStatus.charAt(0).toUpperCase() + rec.couponStatus.slice(1)}
+                            </span>
+                          </td>
+                          <td className="py-3 px-5 text-right font-mono text-slate-500 whitespace-nowrap">
+                            {formatIsoDay(rec.redeemedAt)}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              ) : (
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="bg-slate-50/70 border-b border-slate-100 text-slate-500 font-semibold">
+                      <th className="py-2.5 px-5 w-14">Rank</th>
                       <th className="py-2.5 px-4">Participant</th>
-                      <th className="py-2.5 px-4">Handle</th>
-                      <th className="py-2.5 px-4 text-right">Score</th>
-                      <th className="py-2.5 px-4">Last Activity</th>
-                      {isCampaignEnded && <th className="py-2.5 px-4">Reward Status</th>}
+                      <th className="py-2.5 px-4 text-right">Point</th>
+                      <th className="py-2.5 px-4 text-right">Comments</th>
+                      <th className="py-2.5 px-4">Reward Tier</th>
+                      <th className="py-2.5 px-5 text-right">
+                        {isCampaignEnded ? 'Fulfillment' : 'Last Active'}
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {ranked.length === 0 ? (
                       <tr>
-                        <td colSpan={isCampaignEnded ? 5 : 4} className="py-10 text-center text-sm text-slate-500">
-                          No participant activity recorded yet.
+                        <td colSpan={6} className="py-8 px-4 text-center text-xs text-slate-400">
+                          No participation records yet.
                         </td>
                       </tr>
                     ) : (
-                      ranked.map((entry) => {
+                      ranked.slice(0, 10).map((entry) => {
                         const isRankWinner = rankWinnerIds.has(entry.userId);
-                        const isDrawWinner = campaign.randomDraw.drawResults?.some((d) => d.userId === entry.userId);
+                        const { coupon, reward } = getWinnerClaimState(entry.userId, 'Rank Reward');
                         return (
-                          <tr key={entry.id} className="hover:bg-slate-50/70">
-                            <td className="py-3 px-4 font-semibold text-slate-900">{entry.userName}</td>
-                            <td className="py-3 px-4 text-xs font-mono text-slate-500">{entry.userHandle}</td>
-                            <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-slate-900">
+                          <tr key={entry.id} className="bg-white">
+                            <td className="py-3 px-5 font-mono font-bold text-slate-700">
+                              #{entry.rank}
+                            </td>
+                            <td className="py-3 px-4">
+                              <div className="flex items-center gap-2.5">
+                                <span className="w-8 h-8 rounded-full bg-orange-50 text-orange-700 font-bold text-[11px] flex items-center justify-center shrink-0">
+                                  {getInitials(entry.userName)}
+                                </span>
+                                <div className="min-w-0">
+                                  <div className="font-semibold text-slate-900">{entry.userName}</div>
+                                  <div className="text-[11px] text-slate-400">{entry.userHandle}</div>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="py-3 px-4 text-right font-mono font-bold text-orange-600 whitespace-nowrap">
                               {entry.score.toLocaleString()}
                             </td>
-                            <td className="py-3 px-4 text-xs font-mono text-slate-500">
-                              {formatDateShort(entry.boostedAt)}
+                            <td className="py-3 px-4 text-right font-mono text-slate-600 whitespace-nowrap">
+                              {commentsByUser.get(entry.userId) || 0}
                             </td>
-                            {isCampaignEnded && (
-                              <td className="py-3 px-4 text-xs font-medium">
-                                {isRankWinner ? (
-                                  <span className="text-orange-700">Rank Reward Winner</span>
-                                ) : isDrawWinner ? (
-                                  <span className="text-emerald-700">Random Draw Winner</span>
-                                ) : (
-                                  <span className="text-slate-500">Did Not Win</span>
-                                )}
-                              </td>
-                            )}
+                            <td className="py-3 px-4 text-slate-700 whitespace-nowrap">
+                              {getMatchingTierLabel(entry.rank)}
+                            </td>
+                            <td className="py-3 px-5 text-right whitespace-nowrap">
+                              {isCampaignEnded && isRankWinner ? (
+                                renderCouponBadge(coupon, reward, () =>
+                                  handleIssueCoupon(entry, entry.rank)
+                                )
+                              ) : (
+                                <span className="font-mono text-slate-500">
+                                  {formatIsoDay(entry.boostedAt)}
+                                </span>
+                              )}
+                            </td>
                           </tr>
                         );
                       })
                     )}
                   </tbody>
                 </table>
-              </div>
-            </div>
-          )}
-
-          {/* RANK REWARDS */}
-          {activeTab === 'rank_rewards' && (
-            <div className="space-y-6">
-              <div>
-                <h2 className="text-base font-semibold text-slate-900">
-                  {isCampaignEnded ? 'Rank Rewards Configuration & Winners' : 'Rank Rewards Configuration'}
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Configure up to 5 non-overlapping tiers. Winners are excluded from Random Draw automatically.
-                </p>
-              </div>
-
-              {campaign.rankRewardsEnabled === false || campaign.rankRewards.length === 0 ? (
-                <div className="py-10 text-center text-sm text-slate-500 bg-slate-50 rounded-xl border border-dashed border-slate-200">
-                  Rank Rewards are disabled for this campaign.
-                </div>
-              ) : (
-                <>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {campaign.rankRewards.map((tier) => (
-                      <div key={tier.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-mono font-semibold text-slate-700">
-                            Rank {tier.rankFrom === tier.rankTo ? tier.rankFrom : `${tier.rankFrom}–${tier.rankTo}`}
-                          </span>
-                          <span className="text-xs font-bold text-orange-700">
-                            {getTierRewardLabel(tier)}
-                          </span>
-                        </div>
-                        <div className="text-xs text-slate-500 mt-2 font-mono">
-                          Est. slots: {Math.max(0, tier.rankTo - tier.rankFrom + 1)}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  {isCampaignEnded ? (
-                    <div className="space-y-3">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                        <h3 className="text-sm font-semibold text-slate-900">
-                          Rank Reward Winners ({rankWinners.length})
-                        </h3>
-                        <span className="text-[11px] text-slate-500">
-                          Coupon codes stay hidden until the winner taps Claim in the User App.
-                        </span>
-                      </div>
-
-                      {rankWinners.length > 0 && renderStatusStrip(rankStatusSummary)}
-
-                      {rankWinners.length === 0 ? (
-                        <div className="text-xs text-slate-500 py-6 text-center bg-slate-50 rounded-xl border border-slate-100">
-                          No participants qualified for Rank Rewards.
-                        </div>
-                      ) : (
-                        <div className="overflow-x-auto border border-slate-200 rounded-xl">
-                          <table className="w-full text-sm text-left">
-                            <thead>
-                              <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500">
-                                <th className="py-2.5 px-4">Rank</th>
-                                <th className="py-2.5 px-4">Winner</th>
-                                <th className="py-2.5 px-4 text-right">Score</th>
-                                <th className="py-2.5 px-4">Reward</th>
-                                <th className="py-2.5 px-4">Coupon Code</th>
-                                <th className="py-2.5 px-4 text-right">Status</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100">
-                              {rankWinners.map((w) => {
-                                const tier = campaign.rankRewards.find((r) => w.rank >= r.rankFrom && w.rank <= r.rankTo);
-                                const { coupon, reward } = getWinnerClaimState(w.userId, 'Rank Reward');
-                                return (
-                                  <tr key={w.id} className="hover:bg-slate-50/70">
-                                    <td className="py-3 px-4 font-mono font-bold text-slate-900">#{w.rank}</td>
-                                    <td className="py-3 px-4">
-                                      <div className="font-semibold text-slate-900">{w.userName}</div>
-                                      <div className="text-[11px] font-mono text-slate-500">{w.userHandle}</div>
-                                    </td>
-                                    <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-slate-900">
-                                      {w.score.toLocaleString()}
-                                    </td>
-                                    <td className="py-3 px-4 text-xs font-semibold text-slate-900 whitespace-nowrap">
-                                      {tier ? getTierRewardLabel(tier) : '—'}
-                                    </td>
-                                    <td className="py-3 px-4">{renderCouponCodeCell(coupon, reward)}</td>
-                                    <td className="py-3 px-4 text-right">
-                                      {renderCouponStatusCell(coupon, reward, () => handleIssueCoupon(w, w.rank))}
-                                    </td>
-                                  </tr>
-                                );
-                              })}
-                            </tbody>
-                          </table>
-                        </div>
-                      )}
-                      <p className="text-[11px] text-slate-500">
-                        Redeemed and expired coupons sync in real time across Campaign Detail and{' '}
-                        <span className="font-semibold text-slate-700">Coupon Management</span> (Redeemed Coupons &amp; Coupon History).
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
-                      Winners and reward fulfillment will be revealed once this campaign has ended.
-                    </div>
-                  )}
-                </>
               )}
             </div>
-          )}
+          </section>
+        </div>
 
-          {/* RANDOM DRAW */}
-          {activeTab === 'random_draw' && (
-            <div className="space-y-5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-base font-semibold text-slate-900">Random Draw</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Only participants who did not win a Rank Reward are eligible. Each user can win once.
-                  </p>
+        {/* RIGHT COLUMN */}
+        <div className="space-y-5">
+          {/* CAMPAIGN STATUS */}
+          <section className="bg-white border border-slate-200 rounded-2xl">
+            <div className="px-5 py-3.5 border-b border-slate-100 flex items-center gap-2">
+              <Radio className="w-4 h-4 text-orange-600 shrink-0" />
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900">
+                Campaign Status
+              </h2>
+            </div>
+            <div className="p-5 space-y-4 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-500">Current Status</span>
+                <StatusLabel status={campaign.status} />
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-slate-500">Schedule Progress</span>
+                  <span className="font-mono font-semibold text-slate-700">
+                    Day {scheduleProgress.elapsedDay} of {scheduleProgress.totalDays}
+                  </span>
                 </div>
+                <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-orange-500 rounded-full"
+                    style={{ width: `${scheduleProgress.pct}%` }}
+                  />
+                </div>
+              </div>
 
-                {campaign.randomDraw.enabled && !campaign.randomDraw.drawExecuted && isCampaignEnded && (
-                  <button
-                    onClick={handleRunDraw}
-                    className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-orange-600 hover:bg-orange-700 rounded-lg shrink-0"
+              <dl className="space-y-2.5 pt-2 border-t border-slate-100">
+                <div className="flex items-center justify-between">
+                  <dt className="text-slate-500">Submission Date</dt>
+                  <dd className="font-mono font-medium text-slate-800">
+                    {formatIsoDay(campaign.submittedAt)}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between">
+                  <dt className="text-slate-500">Start Date</dt>
+                  <dd className="font-mono font-medium text-slate-800">
+                    {formatIsoDay(campaign.campaignItem.startDate)}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between">
+                  <dt className="text-slate-500">End Date</dt>
+                  <dd className="font-mono font-medium text-slate-800">
+                    {formatIsoDay(campaign.campaignItem.endDate)}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between">
+                  <dt className="text-slate-500">Activity Type</dt>
+                  <dd
+                    className={`font-semibold ${
+                      isPointsCampaign ? 'text-emerald-700' : 'text-orange-700'
+                    }`}
                   >
-                    <Dice5 className="w-4 h-4" />
-                    <span>Run Random Draw</span>
-                  </button>
-                )}
+                    {isPointsCampaign ? 'Points Redemption' : 'Rank'}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          </section>
+
+          {/* SHOP INFORMATION */}
+          <section className="bg-white border border-slate-200 rounded-2xl">
+            <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Store className="w-4 h-4 text-orange-600 shrink-0" />
+                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900">
+                  Merchant Information
+                </h2>
+              </div>
+              <span className="inline-flex px-2 py-0.5 text-[10px] font-semibold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                Active
+              </span>
+            </div>
+            <div className="p-5 space-y-4 text-xs">
+              <div className="flex items-center gap-3">
+                <MediaFallback
+                  src={activeMerchant.avatarUrl}
+                  alt={activeMerchant.name}
+                  className="w-11 h-11 rounded-xl object-cover bg-slate-100 shrink-0"
+                  fallbackLabel={activeMerchant.name}
+                />
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-slate-900 truncate">
+                    {activeMerchant.name}
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">{activeMerchant.category}</div>
+                </div>
               </div>
 
-              {!campaign.randomDraw.enabled ? (
-                <div className="py-10 text-center text-sm text-slate-500 bg-slate-50 rounded-xl border border-dashed border-slate-200">
-                  Random Draw is disabled for this campaign.
+              <dl className="space-y-2.5 pt-2 border-t border-slate-100">
+                <div>
+                  <dt className="text-[11px] text-slate-400">Shop Address</dt>
+                  <dd className="text-slate-800 mt-0.5 leading-relaxed">
+                    {campaign.shopDetails.branchLocation || activeMerchant.address}
+                  </dd>
                 </div>
+                <div className="flex items-center justify-between">
+                  <dt className="text-slate-500">Phone</dt>
+                  <dd className="font-mono text-slate-800">
+                    {campaign.shopDetails.contactPhone || activeMerchant.phone}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between">
+                  <dt className="text-slate-500">Opening Hours</dt>
+                  <dd className="text-slate-800 text-right">
+                    {campaign.shopDetails.openingHours || activeMerchant.openingHours}
+                  </dd>
+                </div>
+              </dl>
+
+              {mapsUrl && (
+                <a
+                  href={mapsUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-orange-700 bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-xl transition-colors"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Open in Google Maps</span>
+                </a>
+              )}
+            </div>
+          </section>
+
+          {/* PARTICIPATION SNAPSHOT (No Campaign Performance card per Platform CMS standard) */}
+          <section className="bg-white border border-slate-200 rounded-2xl">
+            <div className="px-5 py-3.5 border-b border-slate-100 rounded-t-2xl flex items-center gap-2">
+              <Users className="w-4 h-4 text-orange-600 shrink-0" />
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900">
+                Participation Snapshot
+              </h2>
+            </div>
+
+            <div className="p-5 space-y-4 text-xs">
+              {isPointsCampaign ? (
+                <>
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1.5 text-slate-500">
+                        <span>Stock Coverage</span>
+                        <InfoTooltip
+                          text="Share of allocated voucher stock that has already been redeemed."
+                          align="left"
+                        />
+                      </span>
+                      <span className="font-mono font-bold text-slate-900">{prStockUsedPct}%</span>
+                    </div>
+                    <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-emerald-500 rounded-full transition-all"
+                        style={{ width: `${prStockUsedPct}%` }}
+                      />
+                    </div>
+                  </div>
+                  <dl className="space-y-2.5 pt-2 border-t border-slate-100">
+                    <div className="flex items-center justify-between">
+                      <dt className="text-slate-500">Total Redemptions</dt>
+                      <dd className="font-mono font-bold text-orange-600">
+                        {prTotalRedeemed.toLocaleString()}
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <dt className="text-slate-500">Points per Redemption</dt>
+                      <dd className="font-mono font-semibold text-slate-900">
+                        {prRequiredPoints.toLocaleString()} pts
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <dt className="text-slate-500">Remaining Quantity</dt>
+                      <dd className="font-mono font-semibold text-emerald-700">
+                        {prRemainingQty.toLocaleString()}
+                      </dd>
+                    </div>
+                  </dl>
+                </>
               ) : (
                 <>
-                  <div className={`grid grid-cols-2 ${isCampaignEnded ? 'sm:grid-cols-4' : 'sm:grid-cols-3'} gap-3`}>
-                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
-                      <div className="text-[11px] text-slate-500">Reward</div>
-                      <div className="text-lg font-bold text-orange-700 mt-1">{getRandomDrawRewardLabel(campaign.randomDraw)}</div>
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1.5 text-slate-500">
+                        <span>Pool Coverage</span>
+                        <InfoTooltip
+                          text="Ranked participants compared against total estimated reward slots."
+                          align="left"
+                        />
+                      </span>
+                      <span className="font-mono font-bold text-slate-900">{poolCoveragePct}%</span>
                     </div>
-                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
-                      <div className="text-[11px] text-slate-500">Requested Winners</div>
-                      <div className="text-lg font-bold font-mono text-slate-900 mt-1">{campaign.randomDraw.winnerCount}</div>
+                    <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-orange-500 rounded-full transition-all"
+                        style={{ width: `${poolCoveragePct}%` }}
+                      />
                     </div>
-                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
-                      <div className="text-[11px] text-slate-500">Eligible Participants</div>
-                      <div className="text-lg font-bold font-mono text-slate-900 mt-1">{eligibleForDraw}</div>
-                    </div>
-                    {isCampaignEnded && (
-                      <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
-                        <div className="text-[11px] text-slate-500">Actual Winners</div>
-                        <div className="text-lg font-bold font-mono text-slate-900 mt-1">{drawWinnersCount}</div>
-                      </div>
-                    )}
                   </div>
-
-                  {!isCampaignEnded ? (
-                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
-                      Random Draw execution and winners will be available once this campaign has ended.
+                  <dl className="space-y-2.5 pt-2 border-t border-slate-100">
+                    <div className="flex items-center justify-between">
+                      <dt className="inline-flex items-center gap-1.5 text-slate-500">
+                        <span>Entry Point Cost</span>
+                        <InfoTooltip
+                          text="Minimum platform points required per Boost Rank action."
+                          align="left"
+                        />
+                      </dt>
+                      <dd className="font-mono font-semibold text-slate-900">
+                        {scoreSettings.minBoostScore} pts
+                      </dd>
                     </div>
-                  ) : campaign.randomDraw.drawExecuted ? (
-                    <div className="space-y-3">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                        <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
-                          <Lock className="w-3.5 h-3.5" />
-                          <span>Random Draw executed and locked</span>
-                        </div>
-                        <span className="text-[11px] text-slate-500">
-                          Coupon codes stay hidden until the winner taps Claim in the User App.
-                        </span>
-                      </div>
-
-                      {(campaign.randomDraw.drawResults || []).length > 0 && renderStatusStrip(drawStatusSummary)}
-
-                      <div className="overflow-x-auto border border-slate-200 rounded-xl">
-                        <table className="w-full text-sm text-left">
-                          <thead>
-                            <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500">
-                              <th className="py-2.5 px-4">Winner</th>
-                              <th className="py-2.5 px-4">Orig. Rank</th>
-                              <th className="py-2.5 px-4 text-right">Score Used</th>
-                              <th className="py-2.5 px-4">Prize</th>
-                              <th className="py-2.5 px-4">Coupon Code</th>
-                              <th className="py-2.5 px-4 text-right">Status</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100">
-                            {(campaign.randomDraw.drawResults || []).map((w) => {
-                              const { coupon, reward } = getWinnerClaimState(
-                                w.userId,
-                                'Random Draw',
-                                w.couponId,
-                                w.rewardId
-                              );
-                              return (
-                                <tr key={`${w.userId}_${w.rewardId || w.couponId || w.originalRank}`} className="hover:bg-slate-50/70">
-                                  <td className="py-3 px-4 font-semibold text-slate-900">{w.userName}</td>
-                                  <td className="py-3 px-4 font-mono text-xs text-slate-600">#{w.originalRank}</td>
-                                  <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-slate-900">
-                                    {w.score.toLocaleString()}
-                                  </td>
-                                  <td className="py-3 px-4 text-xs font-semibold text-slate-900 whitespace-nowrap">
-                                    {getRandomDrawRewardLabel(campaign.randomDraw)}
-                                  </td>
-                                  <td className="py-3 px-4">{renderCouponCodeCell(coupon, reward)}</td>
-                                  <td className="py-3 px-4 text-right">
-                                    {renderCouponStatusCell(coupon, reward)}
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
-                      <p className="text-[11px] text-slate-500">
-                        Redeemed and expired coupons sync in real time across Campaign Detail and{' '}
-                        <span className="font-semibold text-slate-700">Coupon Management</span> (Redeemed Coupons &amp; Coupon History).
-                      </p>
+                    <div className="flex items-center justify-between">
+                      <dt className="text-slate-500">Total Points Invested</dt>
+                      <dd className="font-mono font-bold text-orange-600">
+                        {totalPointsInvested.toLocaleString()}
+                      </dd>
                     </div>
-                  ) : (
-                    <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
-                      Random Draw has not been executed yet. Actual winners will be capped at the number of eligible participants.
+                    <div className="flex items-center justify-between">
+                      <dt className="text-slate-500">Top Ranked Points</dt>
+                      <dd className="font-mono font-semibold text-slate-900">
+                        {topRankedPoints.toLocaleString()}
+                      </dd>
                     </div>
-                  )}
+                    <div className="flex items-center justify-between">
+                      <dt className="text-slate-500">Campaign Comments</dt>
+                      <dd className="font-mono font-semibold text-slate-900">
+                        {campaignComments.length}
+                      </dd>
+                    </div>
+                  </dl>
                 </>
               )}
             </div>
-          )}
-
-          {/* ANALYTICS */}
-          {activeTab === 'analytics' && (
-            <div className="space-y-6">
-              <div className={`grid grid-cols-2 ${isCampaignEnded ? 'sm:grid-cols-5' : 'sm:grid-cols-2'} gap-3`}>
-                <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50">
-                  <div className="text-[11px] text-slate-500">Total Participants</div>
-                  <div className="text-xl font-bold font-mono text-slate-900 mt-1">{campaign.totalParticipants}</div>
-                </div>
-                {isCampaignEnded && (
-                  <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50">
-                    <div className="text-[11px] text-slate-500">Rank Winners</div>
-                    <div className="text-xl font-bold font-mono text-slate-900 mt-1">{rankWinners.length}</div>
-                  </div>
-                )}
-                {isCampaignEnded && (
-                  <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50">
-                    <div className="text-[11px] text-slate-500">Draw Winners</div>
-                    <div className="text-xl font-bold font-mono text-slate-900 mt-1">{drawWinnersCount}</div>
-                  </div>
-                )}
-                <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50">
-                  <div className="text-[11px] text-slate-500">Eligible for Draw</div>
-                  <div className="text-xl font-bold font-mono text-slate-900 mt-1">{eligibleForDraw}</div>
-                </div>
-                {isCampaignEnded && (
-                  <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50">
-                    <div className="text-[11px] text-slate-500">Actual Winners</div>
-                    <div className="text-xl font-bold font-mono text-orange-600 mt-1">{actualWinnersTotal}</div>
-                  </div>
-                )}
-              </div>
-
-              <div className="p-5 rounded-xl border border-slate-200">
-                <div className="mb-4">
-                  <h3 className="text-sm font-semibold text-slate-900">Daily Participation (Last 7 Days)</h3>
-                  <p className="text-xs text-slate-500 mt-0.5">Campaign-specific join volume</p>
-                </div>
-                <div className="h-44 flex items-end justify-between gap-3 pt-4">
-                  {dailyBars.map((bar) => {
-                    const heightPct = maxBar > 0 ? Math.max(4, Math.round((bar.value / maxBar) * 100)) : 4;
-                    return (
-                      <div key={bar.label} className="flex-1 flex flex-col items-center gap-2 h-full justify-end">
-                        <span className="text-[11px] font-mono text-slate-600">{bar.value}</span>
-                        <div
-                          className="w-full max-w-[44px] bg-orange-500 hover:bg-orange-600 rounded-t-md transition-colors"
-                          style={{ height: `${heightPct}%` }}
-                        />
-                        <span className="text-[11px] font-mono text-slate-500 whitespace-nowrap">{bar.label}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          )}
+          </section>
         </div>
       </div>
 
       {/* Cancel Confirmation Modal */}
       {confirmCancel && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl border border-slate-200 max-w-sm w-full p-6 space-y-4">
+          <div className="bg-white rounded-2xl border border-slate-200 max-w-sm w-full p-6 space-y-4">
             <h3 className="text-base font-bold text-slate-900">Cancel Campaign?</h3>
-            <p className="text-sm text-slate-600">
+            <p className="text-xs text-slate-600">
               Are you sure you want to cancel <strong>{campaign.campaignItem.title}</strong>? It will be marked as Cancelled and removed from review.
             </p>
             <div className="flex justify-end gap-2 pt-2">
               <button
+                type="button"
                 onClick={() => setConfirmCancel(false)}
                 className="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg"
               >
                 Keep Campaign
               </button>
               <button
+                type="button"
                 onClick={() => {
                   setConfirmCancel(false);
                   onCancel(campaign.id);
@@ -1009,22 +1336,25 @@ export const MerchantCampaignDetail: React.FC<MerchantCampaignDetailProps> = ({
           </div>
         </div>
       )}
-      {/* Disable Campaign Confirmation Modal */}
+
+      {/* Disable Confirmation Modal */}
       {confirmDisable && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl border border-slate-200 max-w-sm w-full p-6 space-y-4">
+          <div className="bg-white rounded-2xl border border-slate-200 max-w-sm w-full p-6 space-y-4">
             <h3 className="text-base font-bold text-slate-900">Disable Campaign?</h3>
-            <p className="text-sm text-slate-600">
-              Disable <strong>{campaign.campaignItem.title}</strong> early? It will be hidden from the TopGo User App and stop accepting new joins, boosts, and comments until you re-enable it.
+            <p className="text-xs text-slate-600">
+              Disable <strong>{campaign.campaignItem.title}</strong> early? It will be hidden from the TopGo User App until you re-enable it.
             </p>
             <div className="flex justify-end gap-2 pt-2">
               <button
+                type="button"
                 onClick={() => setConfirmDisable(false)}
                 className="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg"
               >
                 Keep Enabled
               </button>
               <button
+                type="button"
                 onClick={handleConfirmDisable}
                 className="px-4 py-2 text-xs font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-lg"
               >

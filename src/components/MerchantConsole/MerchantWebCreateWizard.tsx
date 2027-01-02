@@ -18,9 +18,10 @@ import {
   RefreshCw,
   ZoomIn,
   X,
+  Gift,
 } from 'lucide-react';
 import { useTopGo } from '../../context/TopGoContext';
-import { Campaign, RankRewardTier } from '../../types/topgo';
+import { Campaign, CampaignActivityType, RankRewardTier } from '../../types/topgo';
 import { CampaignPeriodText } from '../shared/CampaignPeriodText';
 import {
   CAMPAIGN_IMAGE_PRESETS,
@@ -46,11 +47,17 @@ interface TierDraft {
   discountPercent: number;
 }
 
-const STEPS: { id: WizardStep; title: string; subtitle: string }[] = [
-  { id: 1, title: 'Campaign Item', subtitle: 'Offer & schedule' },
-  { id: 2, title: 'Rank Rewards', subtitle: 'Up to 5 tiers' },
-  { id: 3, title: 'Random Draw', subtitle: 'Bonus winners' },
-  { id: 4, title: 'Review & Submit', subtitle: 'Confirm & send' },
+const RANK_STEPS: { id: WizardStep; displayNum: number; title: string; subtitle: string }[] = [
+  { id: 1, displayNum: 1, title: 'Campaign Item', subtitle: 'Type, offer & schedule' },
+  { id: 2, displayNum: 2, title: 'Rank Rewards', subtitle: 'Up to 5 tiers' },
+  { id: 3, displayNum: 3, title: 'Random Draw', subtitle: 'Bonus winners' },
+  { id: 4, displayNum: 4, title: 'Review & Submit', subtitle: 'Confirm & send' },
+];
+
+const POINTS_STEPS: { id: WizardStep; displayNum: number; title: string; subtitle: string }[] = [
+  { id: 1, displayNum: 1, title: 'Campaign Item', subtitle: 'Type, offer & schedule' },
+  { id: 2, displayNum: 2, title: 'Points Redemption', subtitle: 'Points & stock quota' },
+  { id: 4, displayNum: 3, title: 'Review & Submit', subtitle: 'Confirm & send' },
 ];
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -90,6 +97,11 @@ export const MerchantWebCreateWizard: React.FC<MerchantWebCreateWizardProps> = (
 
   const [step, setStep] = useState<WizardStep>(1);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [activityType, setActivityType] = useState<CampaignActivityType>(
+    initialCampaign?.activityType === 'points_redemption' ? 'points_redemption' : 'rank'
+  );
+  const isPointsCampaign = activityType === 'points_redemption';
+  const activeSteps = isPointsCampaign ? POINTS_STEPS : RANK_STEPS;
 
   // Step 1: Campaign Item (zero Shop Detail inputs — auto-loaded from Shop Profile)
   const [title, setTitle] = useState(initialCampaign?.campaignItem.title || '');
@@ -169,6 +181,24 @@ export const MerchantWebCreateWizard: React.FC<MerchantWebCreateWizardProps> = (
   );
   const [drawWinnerCount, setDrawWinnerCount] = useState<string>(
     String(initialCampaign?.randomDraw.winnerCount ?? 10)
+  );
+
+  // Points Redemption config (when activityType === 'points_redemption')
+  const [prRewardItemName, setPrRewardItemName] = useState(
+    initialCampaign?.pointsRedemption?.rewardItemName || initialCampaign?.campaignItem.itemName || ''
+  );
+  const [prRequiredPoints, setPrRequiredPoints] = useState<string>(
+    String(initialCampaign?.pointsRedemption?.requiredPoints ?? 250)
+  );
+  const [prAvailableQty, setPrAvailableQty] = useState<string>(
+    String(initialCampaign?.pointsRedemption?.availableQuantity ?? 50)
+  );
+  const [prValidityDays, setPrValidityDays] = useState<string>(
+    String(initialCampaign?.pointsRedemption?.couponValidityDays ?? 14)
+  );
+  const [prCouponNotes, setPrCouponNotes] = useState(
+    initialCampaign?.pointsRedemption?.couponNotes ||
+      'Single-use QR coupon valid at the participating store. Cannot be combined with other in-store promotions.'
   );
 
   const revokeActiveObjectUrl = () => {
@@ -299,9 +329,24 @@ export const MerchantWebCreateWizard: React.FC<MerchantWebCreateWizardProps> = (
       if (!imageUrl) return 'Please upload a campaign image or select a preset photo.';
     }
     if (targetStep === 2) {
+      if (isPointsCampaign) {
+        const pts = Number(prRequiredPoints);
+        if (!Number.isInteger(pts) || pts < 1) {
+          return 'Required Platform Points must be at least 1 pt.';
+        }
+        const qty = Number(prAvailableQty);
+        if (!Number.isInteger(qty) || qty < 1) {
+          return 'Available Quantity must be at least 1.';
+        }
+        const days = Number(prValidityDays);
+        if (!Number.isInteger(days) || days < 1) {
+          return 'Coupon Validity must be at least 1 day.';
+        }
+        return null;
+      }
       return rankValidationError;
     }
-    if (targetStep === 3 && drawEnabled) {
+    if (targetStep === 3 && !isPointsCampaign && drawEnabled) {
       const winners = Number(drawWinnerCount);
       if (!Number.isInteger(winners) || winners < 1) {
         return 'Requested Winners must be at least 1.';
@@ -323,7 +368,12 @@ export const MerchantWebCreateWizard: React.FC<MerchantWebCreateWizardProps> = (
       return;
     }
     setErrorMsg(null);
-    if (step < 4) setStep((step + 1) as WizardStep);
+    if (isPointsCampaign) {
+      if (step === 1) setStep(2);
+      else if (step === 2) setStep(4);
+    } else if (step < 4) {
+      setStep((step + 1) as WizardStep);
+    }
   };
 
   const handleAddTier = () => {
@@ -356,7 +406,8 @@ export const MerchantWebCreateWizard: React.FC<MerchantWebCreateWizardProps> = (
       return;
     }
     if (!asDraft) {
-      for (const s of [1, 2, 3] as WizardStep[]) {
+      const stepsToValidate: WizardStep[] = isPointsCampaign ? [1, 2] : [1, 2, 3];
+      for (const s of stepsToValidate) {
         const err = validateStep(s);
         if (err) {
           setStep(s);
@@ -397,6 +448,7 @@ export const MerchantWebCreateWizard: React.FC<MerchantWebCreateWizardProps> = (
 
     const result = submitCampaignForReview({
       merchantId: activeMerchant.id,
+      activityType,
       editingCampaignId: initialCampaign?.id,
       asDraft,
       // Auto-loaded silently from existing Shop Profile
@@ -411,26 +463,52 @@ export const MerchantWebCreateWizard: React.FC<MerchantWebCreateWizardProps> = (
       },
       campaignItem: {
         title: title.trim() || 'Untitled Campaign',
-        itemName: resolvedItemName,
-        description: description.trim() || `Participate and earn your chance to win ${resolvedItemName} at ${activeMerchant.name}.`,
+        itemName: isPointsCampaign ? prRewardItemName.trim() || resolvedItemName : resolvedItemName,
+        description:
+          description.trim() ||
+          (isPointsCampaign
+            ? `Redeem platform points directly for ${prRewardItemName.trim() || resolvedItemName} at ${activeMerchant.name}.`
+            : `Participate and earn your chance to win ${resolvedItemName} at ${activeMerchant.name}.`),
         retailValue: priceNum,
         imageUrl: imageUrl || CAMPAIGN_IMAGE_PRESETS[0].url,
         startDate: startDate || defaultStart,
         endDate: endDate || defaultEnd,
       },
-      rankRewardsEnabled,
-      rankRewards: builtRankRewards,
+      rankRewardsEnabled: isPointsCampaign ? false : rankRewardsEnabled,
+      rankRewards: isPointsCampaign ? [] : builtRankRewards,
       randomDraw: {
-        enabled: drawEnabled,
-        prizeTitle: drawTitle,
+        enabled: isPointsCampaign ? false : drawEnabled,
+        prizeTitle: isPointsCampaign ? '' : drawTitle,
         imageUrl: imageUrl || CAMPAIGN_IMAGE_PRESETS[0].url,
-        retailValue: priceNum,
-        winnerCount: drawEnabled ? Math.max(1, Math.floor(Number(drawWinnerCount) || 1)) : 0,
-        minScoreToEnter: 10,
+        retailValue: isPointsCampaign ? 0 : priceNum,
+        winnerCount:
+          !isPointsCampaign && drawEnabled
+            ? Math.max(1, Math.floor(Number(drawWinnerCount) || 1))
+            : 0,
+        minScoreToEnter: isPointsCampaign ? 0 : 10,
         drawExecuted: false,
         rewardType: drawRewardType,
         discountPercent: drawPct,
       },
+      pointsRedemption: isPointsCampaign
+        ? {
+            rewardItemName: prRewardItemName.trim() || resolvedItemName,
+            requiredPoints: Math.max(1, Math.floor(Number(prRequiredPoints) || 1)),
+            originalPrice: priceNum,
+            availableQuantity: Math.max(1, Math.floor(Number(prAvailableQty) || 1)),
+            totalRedeemed: initialCampaign?.pointsRedemption?.totalRedeemed ?? 0,
+            couponValidityDays: Math.max(1, Math.floor(Number(prValidityDays) || 14)),
+            couponNotes: prCouponNotes.trim(),
+            couponSummary: initialCampaign?.pointsRedemption?.couponSummary ?? {
+              issued: 0,
+              available: 0,
+              redeemed: 0,
+              expired: 0,
+              revoked: 0,
+            },
+            redemptionRecords: initialCampaign?.pointsRedemption?.redemptionRecords ?? [],
+          }
+        : undefined,
     });
 
     if (!result.ok) {
@@ -482,8 +560,8 @@ export const MerchantWebCreateWizard: React.FC<MerchantWebCreateWizardProps> = (
 
       {/* Stepper */}
       <div className="bg-white border border-slate-200 rounded-xl p-4">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {STEPS.map((s) => {
+        <div className={`grid grid-cols-1 gap-3 ${isPointsCampaign ? 'sm:grid-cols-3' : 'sm:grid-cols-4'}`}>
+          {activeSteps.map((s) => {
             const done = step > s.id;
             const active = step === s.id;
             return (
@@ -496,7 +574,10 @@ export const MerchantWebCreateWizard: React.FC<MerchantWebCreateWizardProps> = (
                     setStep(s.id);
                   } else if (s.id > step) {
                     const err = validateStep(step);
-                    if (!err && s.id === step + 1) {
+                    const nextAllowed = isPointsCampaign
+                      ? (step === 1 && s.id === 2) || (step === 2 && s.id === 4)
+                      : s.id === step + 1;
+                    if (!err && nextAllowed) {
                       setErrorMsg(null);
                       setStep(s.id);
                     }
@@ -519,7 +600,7 @@ export const MerchantWebCreateWizard: React.FC<MerchantWebCreateWizardProps> = (
                       : 'bg-slate-200 text-slate-600'
                   }`}
                 >
-                  {done ? <Check className="w-3.5 h-3.5" /> : s.id}
+                  {done ? <Check className="w-3.5 h-3.5" /> : s.displayNum}
                 </div>
                 <div className="min-w-0">
                   <div className={`text-xs font-semibold truncate ${active ? 'text-orange-700' : 'text-slate-900'}`}>
@@ -549,8 +630,63 @@ export const MerchantWebCreateWizard: React.FC<MerchantWebCreateWizardProps> = (
             <div>
               <h2 className="text-base font-semibold text-slate-900">Step 1 – Campaign Item</h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Define the featured item, pricing, image, and active schedule.
+                Choose your activity type, then define the featured item, pricing, image, and active schedule.
               </p>
+            </div>
+
+            {/* Activity Type Selector */}
+            <div className="space-y-2">
+              <label className="block text-xs font-medium text-slate-700">
+                Activity Type <span className="text-rose-500">*</span>
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setActivityType('rank')}
+                  className={`p-3.5 rounded-xl border text-left transition-colors flex items-start gap-3 ${
+                    !isPointsCampaign
+                      ? 'bg-orange-50/70 border-orange-300 ring-1 ring-orange-200'
+                      : 'bg-white border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  <span
+                    className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                      !isPointsCampaign ? 'bg-orange-100 text-orange-600' : 'bg-slate-100 text-slate-500'
+                    }`}
+                  >
+                    <Trophy className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-900">Rank Campaign</div>
+                    <div className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                      Leaderboard competition with Rank Rewards tiers and optional Random Draw.
+                    </div>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActivityType('points_redemption')}
+                  className={`p-3.5 rounded-xl border text-left transition-colors flex items-start gap-3 ${
+                    isPointsCampaign
+                      ? 'bg-emerald-50/70 border-emerald-300 ring-1 ring-emerald-200'
+                      : 'bg-white border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  <span
+                    className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                      isPointsCampaign ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'
+                    }`}
+                  >
+                    <Gift className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-900">Points Redemption Campaign</div>
+                    <div className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                      Customers exchange platform points directly for a fixed-quantity voucher.
+                    </div>
+                  </div>
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -765,8 +901,110 @@ export const MerchantWebCreateWizard: React.FC<MerchantWebCreateWizardProps> = (
           </div>
         )}
 
+        {/* STEP 2: Points Redemption Configuration */}
+        {step === 2 && isPointsCampaign && (
+          <div className="space-y-5">
+            <div className="flex items-start gap-3 pb-4 border-b border-slate-100">
+              <div className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                <Gift className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">
+                  Step 2 – Points Redemption Configuration
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Set how many platform points customers need to exchange for this reward voucher and how many vouchers are available.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Reward Item Name
+                </label>
+                <input
+                  type="text"
+                  value={prRewardItemName}
+                  onChange={(e) => setPrRewardItemName(e.target.value)}
+                  placeholder={title.trim() || 'e.g., Double-Shot Single-Origin Espresso Flight'}
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Required Platform Points (pts) <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  step={10}
+                  value={prRequiredPoints}
+                  onChange={(e) => setPrRequiredPoints(e.target.value)}
+                  className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Available Quantity <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={prAvailableQty}
+                  onChange={(e) => setPrAvailableQty(e.target.value)}
+                  className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Coupon Validity (days) <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={prValidityDays}
+                  onChange={(e) => setPrValidityDays(e.target.value)}
+                  className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Original Retail Price (USD)
+                </label>
+                <div className="px-3 py-2 text-sm font-mono bg-slate-50 border border-slate-200 rounded-lg text-slate-700">
+                  {formatCurrency(Number(retailValue) || 0)}
+                </div>
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Coupon Information / Redemption Terms
+                </label>
+                <textarea
+                  rows={3}
+                  value={prCouponNotes}
+                  onChange={(e) => setPrCouponNotes(e.target.value)}
+                  placeholder="Describe redemption conditions or validity rules..."
+                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-500"
+                />
+              </div>
+            </div>
+
+            <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl px-4 py-3 text-xs text-emerald-900">
+              Rank Rewards and Random Draw do not apply to Points Redemption campaigns. Users will redeem directly using platform points until stock runs out or the campaign ends.
+            </div>
+          </div>
+        )}
+
         {/* STEP 2: Rank Rewards */}
-        {step === 2 && (
+        {step === 2 && !isPointsCampaign && (
           <div className="space-y-5">
             <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-100">
               <div className="flex items-start gap-3">
@@ -807,7 +1045,7 @@ export const MerchantWebCreateWizard: React.FC<MerchantWebCreateWizardProps> = (
                 <div className="bg-sky-50/70 border border-sky-200 rounded-lg px-3.5 py-2.5 text-xs text-sky-900 flex items-start gap-2">
                   <Info className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
                   <span>
-                    <strong>Tie-Rank Rule:</strong> Participants tied on the same score receive the exact same rank and reward. The next rank skips accordingly (e.g., Rank 1, 2, 2, 4).
+                    <strong>Tie-Rank Rule:</strong> Participants tied on the same points receive the exact same rank and reward. The next rank skips accordingly (e.g., Rank 1, 2, 2, 4).
                   </span>
                 </div>
 
@@ -948,7 +1186,7 @@ export const MerchantWebCreateWizard: React.FC<MerchantWebCreateWizardProps> = (
         )}
 
         {/* STEP 3: Random Draw */}
-        {step === 3 && (
+        {step === 3 && !isPointsCampaign && (
           <div className="space-y-5">
             <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-100">
               <div className="flex items-start gap-3">
@@ -1054,7 +1292,9 @@ export const MerchantWebCreateWizard: React.FC<MerchantWebCreateWizardProps> = (
         {step === 4 && (
           <div className="space-y-6">
             <div>
-              <h2 className="text-base font-semibold text-slate-900">Step 4 – Review & Submit</h2>
+              <h2 className="text-base font-semibold text-slate-900">
+                Step {isPointsCampaign ? 3 : 4} – Review &amp; Submit
+              </h2>
               <p className="text-xs text-slate-500 mt-0.5">
                 Confirm your campaign details and reward rules before submitting for Platform Admin approval.
               </p>
@@ -1126,11 +1366,27 @@ export const MerchantWebCreateWizard: React.FC<MerchantWebCreateWizardProps> = (
               </div>
             </div>
 
-            {/* Reward Summary Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="p-4 rounded-xl border border-slate-200 space-y-3">
+            {/* Activity Type Badge in Review */}
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-slate-500">Activity Type:</span>
+              {isPointsCampaign ? (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 font-semibold rounded-md border bg-emerald-50 text-emerald-700 border-emerald-200">
+                  <Gift className="w-3.5 h-3.5" />
+                  <span>Points Redemption Campaign</span>
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 font-semibold rounded-md border bg-orange-50 text-orange-700 border-orange-200">
+                  <Trophy className="w-3.5 h-3.5" />
+                  <span>Rank Campaign</span>
+                </span>
+              )}
+            </div>
+
+            {/* Reward Summary */}
+            {isPointsCampaign ? (
+              <div className="p-4 rounded-xl border border-slate-200 space-y-3 text-xs">
                 <div className="flex items-center justify-between">
-                  <div className="text-sm font-semibold text-slate-900">Rank Rewards</div>
+                  <div className="text-sm font-semibold text-slate-900">Points Redemption Configuration</div>
                   <button
                     type="button"
                     onClick={() => setStep(2)}
@@ -1139,66 +1395,109 @@ export const MerchantWebCreateWizard: React.FC<MerchantWebCreateWizardProps> = (
                     Edit
                   </button>
                 </div>
-                {!rankRewardsEnabled ? (
-                  <div className="text-xs text-slate-500">Disabled for this campaign.</div>
-                ) : (
-                  <div className="space-y-2">
-                    {[...tiers]
-                      .sort((a, b) => a.rankFrom - b.rankFrom)
-                      .map((t) => (
-                        <div key={t.id} className="flex items-center justify-between text-xs py-1 border-b border-slate-100 last:border-0">
-                          <span className="font-mono text-slate-700">
-                            Rank {t.rankFrom === t.rankTo ? t.rankFrom : `${t.rankFrom}–${t.rankTo}`}
-                          </span>
-                          <span className="font-semibold text-slate-900">
-                            {t.rewardType === 'Free' ? 'Free' : `${t.discountPercent}% OFF`}
-                          </span>
-                        </div>
-                      ))}
-                    <div className="text-xs font-medium text-slate-600 pt-1">
-                      Est. Rank Winners: <span className="font-mono font-bold text-slate-900">{estimatedRankWinners}</span>
-                    </div>
+                <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2.5">
+                  <div>
+                    <dt className="text-slate-500">Reward Item</dt>
+                    <dd className="font-semibold text-slate-900 mt-0.5">
+                      {prRewardItemName.trim() || itemName.trim() || title.trim() || '—'}
+                    </dd>
                   </div>
-                )}
+                  <div>
+                    <dt className="text-slate-500">Required Platform Points</dt>
+                    <dd className="font-mono font-bold text-emerald-700 mt-0.5">
+                      {Math.max(1, Number(prRequiredPoints) || 0).toLocaleString()} pts
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-500">Available Quantity</dt>
+                    <dd className="font-mono font-semibold text-slate-900 mt-0.5">
+                      {Math.max(1, Number(prAvailableQty) || 0).toLocaleString()} vouchers
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-500">Coupon Validity</dt>
+                    <dd className="font-mono text-slate-800 mt-0.5">
+                      {Math.max(1, Number(prValidityDays) || 14)} days after redemption
+                    </dd>
+                  </div>
+                </dl>
               </div>
-
-              <div className="p-4 rounded-xl border border-slate-200 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="text-sm font-semibold text-slate-900">Random Draw</div>
-                  <button
-                    type="button"
-                    onClick={() => setStep(3)}
-                    className="text-xs font-medium text-orange-600 hover:text-orange-700"
-                  >
-                    Edit
-                  </button>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="p-4 rounded-xl border border-slate-200 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="text-sm font-semibold text-slate-900">Rank Rewards</div>
+                    <button
+                      type="button"
+                      onClick={() => setStep(2)}
+                      className="text-xs font-medium text-orange-600 hover:text-orange-700"
+                    >
+                      Edit
+                    </button>
+                  </div>
+                  {!rankRewardsEnabled ? (
+                    <div className="text-xs text-slate-500">Disabled for this campaign.</div>
+                  ) : (
+                    <div className="space-y-2">
+                      {[...tiers]
+                        .sort((a, b) => a.rankFrom - b.rankFrom)
+                        .map((t) => (
+                          <div key={t.id} className="flex items-center justify-between text-xs py-1 border-b border-slate-100 last:border-0">
+                            <span className="font-mono text-slate-700">
+                              Rank {t.rankFrom === t.rankTo ? t.rankFrom : `${t.rankFrom}–${t.rankTo}`}
+                            </span>
+                            <span className="font-semibold text-slate-900">
+                              {t.rewardType === 'Free' ? 'Free' : `${t.discountPercent}% OFF`}
+                            </span>
+                          </div>
+                        ))}
+                      <div className="text-xs font-medium text-slate-600 pt-1">
+                        Est. Rank Winners: <span className="font-mono font-bold text-slate-900">{estimatedRankWinners}</span>
+                      </div>
+                    </div>
+                  )}
                 </div>
-                {!drawEnabled ? (
-                  <div className="text-xs text-slate-500">Disabled for this campaign.</div>
-                ) : (
-                  <div className="space-y-2 text-xs">
-                    <div className="flex items-center justify-between py-1 border-b border-slate-100">
-                      <span className="text-slate-600">Reward Type</span>
-                      <span className="font-semibold text-slate-900">
-                        {drawRewardType === 'Free' ? 'Free' : `Discount (${drawDiscountPercent}% OFF)`}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between py-1">
-                      <span className="text-slate-600">Requested Winners</span>
-                      <span className="font-mono font-bold text-slate-900">{estimatedDrawWinners}</span>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
 
-            {/* Total Estimated Winners Bar */}
+                <div className="p-4 rounded-xl border border-slate-200 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="text-sm font-semibold text-slate-900">Random Draw</div>
+                    <button
+                      type="button"
+                      onClick={() => setStep(3)}
+                      className="text-xs font-medium text-orange-600 hover:text-orange-700"
+                    >
+                      Edit
+                    </button>
+                  </div>
+                  {!drawEnabled ? (
+                    <div className="text-xs text-slate-500">Disabled for this campaign.</div>
+                  ) : (
+                    <div className="space-y-2 text-xs">
+                      <div className="flex items-center justify-between py-1 border-b border-slate-100">
+                        <span className="text-slate-600">Reward Type</span>
+                        <span className="font-semibold text-slate-900">
+                          {drawRewardType === 'Free' ? 'Free' : `Discount (${drawDiscountPercent}% OFF)`}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between py-1">
+                        <span className="text-slate-600">Requested Winners</span>
+                        <span className="font-mono font-bold text-slate-900">{estimatedDrawWinners}</span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Total Summary Bar */}
             <div className="p-4 rounded-xl bg-orange-50 border border-orange-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="text-xs text-orange-900">
                 Submitting places this campaign in <strong>Pending Review</strong>. Platform Admin must approve it before going live.
               </div>
               <div className="text-sm font-bold text-orange-900 font-mono tabular-nums shrink-0">
-                Est. Total Winners: {estimatedRankWinners + estimatedDrawWinners}
+                {isPointsCampaign
+                  ? `Stock Quota: ${Math.max(1, Number(prAvailableQty) || 0)} · ${Math.max(1, Number(prRequiredPoints) || 0)} pts`
+                  : `Est. Total Winners: ${estimatedRankWinners + estimatedDrawWinners}`}
               </div>
             </div>
           </div>
@@ -1210,7 +1509,8 @@ export const MerchantWebCreateWizard: React.FC<MerchantWebCreateWizardProps> = (
             type="button"
             onClick={() => {
               setErrorMsg(null);
-              if (step > 1) setStep((step - 1) as WizardStep);
+              if (isPointsCampaign && step === 4) setStep(2);
+              else if (step > 1) setStep((step - 1) as WizardStep);
             }}
             disabled={step === 1}
             className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed rounded-lg transition-colors"

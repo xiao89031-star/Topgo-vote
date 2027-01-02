@@ -165,11 +165,45 @@ export interface RandomDrawConfig {
   drawResults?: RandomDrawWinnerRecord[];
 }
 
+export type CampaignActivityType = 'rank' | 'points_redemption';
+
+export interface PointsRedemptionRecord {
+  id: string;
+  userId: string;
+  userName: string;
+  userHandle: string;
+  pointsUsed: number;
+  couponCode: string;
+  couponStatus: CouponStatus;
+  redeemedAt: string; // ISO string
+}
+
+export interface PointsRedemptionCouponSummary {
+  issued: number;
+  available: number;
+  redeemed: number;
+  expired: number;
+  revoked: number;
+}
+
+export interface PointsRedemptionConfig {
+  rewardItemName: string;
+  requiredPoints: number;
+  originalPrice?: number;
+  availableQuantity: number;
+  totalRedeemed: number;
+  couponValidityDays?: number;
+  couponNotes?: string;
+  couponSummary?: PointsRedemptionCouponSummary;
+  redemptionRecords?: PointsRedemptionRecord[];
+}
+
 export interface Campaign {
   id: string;
   merchantId: string;
   merchantName: string;
   category: Merchant['category'];
+  activityType?: CampaignActivityType; // Defaults to 'rank'
   status: CampaignStatus;
   isEnabled?: boolean; // Defaults to true; false = paused/disabled early by merchant
   disabledAt?: string;
@@ -202,6 +236,8 @@ export interface Campaign {
   rankRewards: RankRewardTier[];
   // Step 4: Random Draw
   randomDraw: RandomDrawConfig;
+  // Optional: Points Redemption configuration (used when activityType === 'points_redemption')
+  pointsRedemption?: PointsRedemptionConfig;
   // Live engagement metrics
   totalParticipants: number;
   drawEntrantIds: string[];

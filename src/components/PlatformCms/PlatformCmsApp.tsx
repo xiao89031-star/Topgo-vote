@@ -5,7 +5,6 @@ import {
   FilePlus2,
   Store,
   BarChart3,
-  Award,
   ShieldCheck,
   Settings,
   ChevronDown,
@@ -20,7 +19,6 @@ import { CampaignReview, CampaignSubView } from './CampaignReview';
 import { CampaignApplications, ApplicationSubView } from './CampaignApplications';
 import { MerchantManagement } from './MerchantManagement';
 import { ReportsAnalytics } from './ReportsAnalytics';
-import { RewardManagementView } from './RewardManagementView';
 import {
   CouponManagementView,
   PlatformCouponSubView,
@@ -34,7 +32,6 @@ export type CmsTab =
   | 'applications'
   | 'merchants'
   | 'analytics'
-  | 'rewards'
   | 'coupons'
   | 'admins'
   | 'settings';
@@ -120,6 +117,7 @@ export const PlatformCmsApp: React.FC = () => {
         redeemed: 'Redeemed Coupons',
         expired: 'Expired Coupons',
         revoked: 'Revoked Coupons',
+        policy: 'Coupon Policy',
       };
       return selectedCouponId
         ? `Coupon Management / ${subLabels[couponSub]} / Detail`
@@ -131,7 +129,6 @@ export const PlatformCmsApp: React.FC = () => {
       applications: 'Campaign Applications',
       merchants: 'Merchant Management',
       analytics: 'Campaign Analytics',
-      rewards: 'Reward Management',
       coupons: 'Coupon Management',
       admins: 'Admin Users & Permissions',
       settings: 'Settings',
@@ -325,25 +322,7 @@ export const PlatformCmsApp: React.FC = () => {
         <span>Campaign Analytics</span>
       </button>
 
-      {/* 6. Reward Management */}
-      <button
-        type="button"
-        onClick={() => navigate('rewards')}
-        className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${
-          activeTab === 'rewards'
-            ? 'bg-orange-50 text-orange-700 font-semibold'
-            : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-        }`}
-      >
-        <Award
-          className={`w-4 h-4 shrink-0 ${
-            activeTab === 'rewards' ? 'text-orange-600' : 'text-slate-400'
-          }`}
-        />
-        <span>Reward Management</span>
-      </button>
-
-      {/* 7. Coupon Management (Collapsible) */}
+      {/* 6. Coupon Management (Collapsible) */}
       <div>
         <button
           type="button"
@@ -378,6 +357,7 @@ export const PlatformCmsApp: React.FC = () => {
                 { id: 'redeemed', label: 'Redeemed Coupons' },
                 { id: 'expired', label: 'Expired Coupons' },
                 { id: 'revoked', label: 'Revoked Coupons' },
+                { id: 'policy', label: 'Coupon Policy' },
               ] as { id: PlatformCouponSubView; label: string }[]
             ).map((sub) => {
               const active = activeTab === 'coupons' && couponSub === sub.id;
@@ -544,7 +524,6 @@ export const PlatformCmsApp: React.FC = () => {
           )}
           {activeTab === 'merchants' && <MerchantManagement />}
           {activeTab === 'analytics' && <ReportsAnalytics />}
-          {activeTab === 'rewards' && <RewardManagementView />}
           {activeTab === 'coupons' && (
             <CouponManagementView
               subView={couponSub}
