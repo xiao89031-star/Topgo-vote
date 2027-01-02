@@ -7,6 +7,7 @@ import {
   Menu,
   X,
   QrCode,
+  Trophy,
 } from 'lucide-react';
 import { useTopGo } from '../../context/TopGoContext';
 import { Campaign } from '../../types/topgo';
@@ -16,6 +17,7 @@ import { MerchantWebCreateWizard } from './MerchantWebCreateWizard';
 import { MerchantAnalyticsView } from './MerchantAnalyticsView';
 import { StoreSettingsView } from './StoreSettingsView';
 import { MerchantSettingsView } from './MerchantSettingsView';
+import { WinnersRewardsView } from './WinnersRewardsView';
 import {
   MerchantCouponManagementView,
   MerchantCouponSubView,
@@ -25,6 +27,7 @@ type MerchantSection =
   | 'campaigns'
   | 'create'
   | 'coupons'
+  | 'vote_results'
   | 'analytics'
   | 'shop_profile'
   | 'settings';
@@ -121,7 +124,8 @@ export const MerchantConsoleApp: React.FC = () => {
 
   const activeBreadcrumb = () => {
     if (section === 'create') return editingCampaign ? 'Edit Campaign' : 'Create Campaign';
-    if (section === 'coupons') return 'Verify & Redeem';
+    if (section === 'coupons') return 'Rewards & Coupons';
+    if (section === 'vote_results') return 'Vote Results & Winners';
     if (section === 'analytics') return 'Analytics & Reports';
     if (section === 'shop_profile') return 'Shop Profile';
     if (section === 'settings') return 'Account Settings';
@@ -234,6 +238,22 @@ export const MerchantConsoleApp: React.FC = () => {
           </div>
         )}
       </div>
+
+      <button
+        type="button"
+        onClick={() => {
+          setSection('vote_results');
+          setMobileNavOpen(false);
+        }}
+        className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${
+          section === 'vote_results'
+            ? 'bg-orange-50 text-orange-700 font-semibold'
+            : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+        }`}
+      >
+        <Trophy className={`w-4 h-4 shrink-0 ${section === 'vote_results' ? 'text-orange-600' : 'text-slate-400'}`} />
+        <span>Vote Results & Winners</span>
+      </button>
 
       <div className="pt-3 mt-2 border-t border-slate-100">
         <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
@@ -388,6 +408,8 @@ export const MerchantConsoleApp: React.FC = () => {
               onGoShopProfile={() => setSection('shop_profile')}
             />
           )}
+
+          {section === 'vote_results' && <WinnersRewardsView />}
 
           {section === 'coupons' && (
             <MerchantCouponManagementView
