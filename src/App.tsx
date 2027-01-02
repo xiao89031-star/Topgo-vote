@@ -6,6 +6,7 @@
 import React, { useState } from 'react';
 import { GitMerge, RotateCcw, X, ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { TopGoProvider, useTopGo } from './context/TopGoContext';
+import { LoyaltyPrototypeProvider } from './context/LoyaltyPrototypeContext';
 import { SystemMode } from './types/topgo';
 import { PlatformCmsApp } from './components/PlatformCms/PlatformCmsApp';
 import { MerchantConsoleApp } from './components/MerchantConsole/MerchantConsoleApp';
@@ -327,7 +328,9 @@ const TopGoShell: React.FC = () => {
 export default function App() {
   return (
     <TopGoProvider>
-      <TopGoShell />
+      <LoyaltyPrototypeProvider>
+        <TopGoShell />
+      </LoyaltyPrototypeProvider>
     </TopGoProvider>
   );
 }
