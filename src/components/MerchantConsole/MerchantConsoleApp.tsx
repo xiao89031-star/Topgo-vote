@@ -35,6 +35,7 @@ export const MerchantConsoleApp: React.FC = () => {
   const [section, setSection] = useState<MerchantSection>('campaigns');
   const [campaignSubView, setCampaignSubView] = useState<MerchantCampaignSubView>('all');
   const [campaignMenuOpen, setCampaignMenuOpen] = useState(true);
+  const [couponMenuOpen, setCouponMenuOpen] = useState(true);
   const [couponSubView, setCouponSubView] = useState<MerchantCouponSubView>('verify');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
@@ -123,7 +124,7 @@ export const MerchantConsoleApp: React.FC = () => {
     if (section === 'coupons') return 'Verify & Redeem';
     if (section === 'analytics') return 'Analytics & Reports';
     if (section === 'shop_profile') return 'Shop Profile';
-    if (section === 'settings') return 'Settings';
+    if (section === 'settings') return 'Account Settings';
     if (selectedCampaignId) return 'Campaign Detail';
     const match = campaignSubItems.find((i) => i.id === campaignSubView);
     return match ? match.label : 'All Campaigns';
@@ -187,19 +188,52 @@ export const MerchantConsoleApp: React.FC = () => {
       <div className="px-3 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Engagement & Rewards</div>
 
       {/* 3. Rewards & Coupons */}
-      <button
-        onClick={() => openCouponsSection('verify')}
-        className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${
-          section === 'coupons'
-            ? 'bg-orange-50 text-orange-700 font-semibold'
-            : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-        }`}
-      >
-        <QrCode
-          className={`w-4 h-4 shrink-0 ${section === 'coupons' ? 'text-orange-600' : 'text-slate-400'}`}
-        />
-        <span>Rewards & Coupons</span>
-      </button>
+      <div>
+        <button
+          type="button"
+          onClick={() => setCouponMenuOpen((open) => !open)}
+          aria-expanded={couponMenuOpen}
+          className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${
+            section === 'coupons'
+              ? 'bg-orange-50 text-orange-700 font-semibold'
+              : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+          }`}
+        >
+          <span className="flex items-center gap-2.5">
+            <QrCode
+              className={`w-4 h-4 shrink-0 ${section === 'coupons' ? 'text-orange-600' : 'text-slate-400'}`}
+            />
+            <span>Rewards & Coupons</span>
+          </span>
+          {couponMenuOpen ? (
+            <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          ) : (
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          )}
+        </button>
+        {couponMenuOpen && (
+          <div className="mt-1 ml-4 pl-3 border-l border-slate-200 space-y-0.5">
+            {([
+              { id: 'verify', label: 'Verify & Redeem' },
+              { id: 'redeemed', label: 'Redeemed Coupons' },
+              { id: 'history', label: 'Coupon History' },
+            ] as { id: MerchantCouponSubView; label: string }[]).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => openCouponsSection(item.id)}
+                className={`w-full text-left px-2.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+                  section === 'coupons' && couponSubView === item.id
+                    ? 'bg-orange-50 text-orange-700 font-semibold'
+                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
 
       <div className="pt-3 mt-2 border-t border-slate-100">
         <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
